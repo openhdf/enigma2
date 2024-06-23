@@ -492,6 +492,7 @@ extern void setAnimation_speed(int speed);
 #endif
 extern void pauseInit(void);
 extern void resumeInit(void);
+extern int getE2Flags();
 extern bool checkLogin(const char *user, const char *pwd);
 %}
 
@@ -511,6 +512,7 @@ extern void setAnimation_speed(int speed);
 #endif
 extern void pauseInit(void);
 extern void resumeInit(void);
+extern int getE2Flags();
 extern bool checkLogin(const char *user, const char *pwd);
 
 %include <lib/python/python_console.i>
