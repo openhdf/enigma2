@@ -9,6 +9,15 @@ from Tools.Directories import SCOPE_CONFIG, fileExists, resolveFilename
 from Tools.NumericalTextInput import NumericalTextInput
 from Components.Harddisk import harddiskmanager
 
+
+setupOnSave = {}  # Currently not used by openvix but added for compatibility. This is used to trigger setup callbacks on save, it is populated by setup modules which want to use it. It's used in openwebif to trigger setup callbacks when saving settings via the web interface. It is a dictionary with section names as keys and callback functions as values.
+
+
+def setOnSaveCallback(setup, callback):
+	setupOnSave[setup] = callback
+
+
+>>>>>>> 01e5171b9c ([config] add setupOnSave callback handler)
 # ConfigElement, the base class of all ConfigElements.
 
 # it stores:
