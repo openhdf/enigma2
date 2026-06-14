@@ -93,6 +93,12 @@ class ServiceInfo(Poll, Converter):
 	PROGRESSIVE = 39
 	VIDEO_INFO = 40
 	IS_SOFTCSA = 44
+	IS_STREAM_RELAY = 45
+	HDR_TYPE = 46
+	IS_HDR10_FILE = 47
+	IS_HLG_FILE = 48
+	IS_DV_FILE = 49
+	IS_ANYHDR_FILE = 50
 
 	def __init__(self, type):
 		Poll.__init__(self)
@@ -126,23 +132,32 @@ class ServiceInfo(Poll, Converter):
 			"AudioTracksAvailable": (self.AUDIOTRACKS_AVAILABLE, (iPlayableService.evUpdatedInfo,)),
 			"SubtitlesAvailable": (self.SUBTITLES_AVAILABLE, (iPlayableService.evUpdatedInfo,)),
 			"Freq_Info": (self.FREQ_INFO, (iPlayableService.evUpdatedInfo,)),
-			"Editmode": (self.EDITMODE, (iPlayableService.evUpdatedInfo,)),
-			"IsStream": (self.IS_STREAM, (iPlayableService.evUpdatedInfo,)),
-			"IsSD": (self.IS_SD, (iPlayableService.evVideoSizeChanged,)),
-			"IsHD": (self.IS_HD, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"Is1080": (self.IS_1080, (iPlayableService.evVideoSizeChanged,)),
-			"Is720": (self.IS_720, (iPlayableService.evVideoSizeChanged,)),
-			"Is576": (self.IS_576, (iPlayableService.evVideoSizeChanged,)),
-			"Is480": (self.IS_480, (iPlayableService.evVideoSizeChanged,)),
-			"Is4K": (self.IS_4K, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"IsIPStream": (self.IS_IPSTREAM, (iPlayableService.evUpdatedInfo,)),
-			"IsSDR": (self.IS_SDR, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"IsHDR": (self.IS_HDR, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"IsHDR10": (self.IS_HDR10, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"IsHLG": (self.IS_HLG, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
-			"IsHDHDR": (self.IS_HDHDR, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoGammaChanged,)),
+			"Editmode": (self.EDITMODE, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsStream": (self.IS_STREAM, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsSD": (self.IS_SD, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHD": (self.IS_HD, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsSDAndWidescreen": (self.IS_SD_AND_WIDESCREEN, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsSDAndNotWidescreen": (self.IS_SD_AND_NOT_WIDESCREEN, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"Is1080": (self.IS_1080, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"Is720": (self.IS_720, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"Is576": (self.IS_576, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"Is480": (self.IS_480, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"Is4K": (self.IS_4K, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsSDR": (self.IS_SDR, (iPlayableService.evVideoGammaChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHDR": (self.IS_HDR, (iPlayableService.evVideoGammaChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHDR10": (self.IS_HDR10, (iPlayableService.evVideoGammaChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHLG": (self.IS_HLG, (iPlayableService.evVideoGammaChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsVideoMPEG2": (self.IS_VIDEO_MPEG2, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsVideoAVC": (self.IS_VIDEO_AVC, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsVideoHEVC": (self.IS_VIDEO_HEVC, (iPlayableService.evUpdatedInfo, iPlayableService.evVideoSizeChanged)),
+			"HDRType": (self.HDR_TYPE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHDR10File": (self.IS_HDR10_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsHLGFile": (self.IS_HLG_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsDVFile": (self.IS_DV_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsAnyHDRFile": (self.IS_ANYHDR_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 		}[type]
-		self.interesting_events += (iPlayableService.evStart,)
+		if self.type in (self.HDR_TYPE, self.IS_HDR10_FILE, self.IS_HLG_FILE, self.IS_DV_FILE, self.IS_ANYHDR_FILE):
+			self.poll_interval = 2000
 
 	def _isHDMIIn(self, info):
 		return eServiceReference(info.getInfoString(iServiceInformation.sServiceref)).type == eServiceReference.idServiceHDMIIn
@@ -218,6 +233,26 @@ class ServiceInfo(Poll, Converter):
 
 	def _getProgressiveStr(self, info, convert=lambda x: "" if x else "i"):
 		return self._getValStr("/proc/stb/vmpeg/0/progressive", info, iServiceInformation.sProgressive, convert=convert)
+	def _readHDRType(self):
+		# sHDRType: 0=SDR 1=HDR10 2=HLG
+		# Falls back to sGamma (0=SDR 1=HDR 2=HDR10 3=HLG) when sHDRType is unavailable
+		service = self.source.service
+		info = service and service.info()
+		if not info:
+			return 0
+		try:
+			hdr = info.getInfo(iServiceInformation.sHDRType)
+			if hdr > 0:
+				return hdr
+			# sGamma: 2=HDR10(SMPTE ST2084), 3=HLG
+			gamma = info.getInfo(iServiceInformation.sGamma)
+			if gamma == 2:
+				return 1  # HDR10
+			if gamma == 3:
+				return 2  # HLG
+			return 0
+		except Exception:
+			return 0
 
 	@cached
 	def getBoolean(self):
@@ -291,42 +326,63 @@ class ServiceInfo(Poll, Converter):
 			return False
 		elif self.type == self.EDITMODE:
 			return hasattr(self.source, "editmode") and not not self.source.editmode
-		elif self.type == self.IS_STREAM:
-			return service.streamed() is not None
-		elif self.type == self.IS_SD:
-			return video_height < 720
-		elif self.type == self.IS_HD:
-			if info.getInfo(iServiceInformation.sGamma) > 0:
-				return False
-			else:
-				return video_width >= 721 and video_width < 1980
-		elif self.type == self.IS_1080:
-			return video_height > 1000 and video_height <= 1080
-		elif self.type == self.IS_720:
-			return video_height > 700 and video_height <= 720
-		elif self.type == self.IS_576:
-			return video_height > 500 and video_height <= 576
-		elif self.type == self.IS_480:
-			return video_height > 0 and video_height <= 480
-		elif self.type == self.IS_4K:
-			if info.getInfo(iServiceInformation.sGamma) > 0:
-				return False
-			else:
-				return video_width > 2160 and video_width <= 3840
-		elif self.type == self.IS_IPSTREAM:
-			return service.streamed() is not None
-		elif self.type == self.IS_SDR:
-			return video_width > 2160 and video_width <= 3840 and info.getInfo(iServiceInformation.sGamma) == 0
-		elif self.type == self.IS_HDR:
-			return video_width > 2160 and video_width <= 3840 and info.getInfo(iServiceInformation.sGamma) == 1
-		elif self.type == self.IS_HDR10:
-			return video_width > 2160 and video_width <= 3840 and info.getInfo(iServiceInformation.sGamma) == 2
-		elif self.type == self.IS_HLG:
-			return video_width > 2160 and video_width <= 3840 and info.getInfo(iServiceInformation.sGamma) == 3
-		elif self.type == self.IS_HDHDR:
-			return video_width >= 721 and video_width < 1980 and info.getInfo(iServiceInformation.sGamma) > 0
-		elif self.PROGRESSIVE:
-			return bool(self._getProgressive(info))
+		elif self.type == self.IS_STREAM and not isRef:
+			refstr = info.getInfoString(iServiceInformation.sServiceref)
+			if "%3a//" in refstr.lower() and "127.0.0.1" not in refstr and "localhost" not in refstr:
+				return service.streamed() is not None
+			return False
+		elif self.isVideoService(info, service):
+			if self.type == self.IS_WIDESCREEN:
+				return video_aspect in WIDESCREEN
+			elif self.type == self.IS_NOT_WIDESCREEN:
+				return video_aspect not in WIDESCREEN
+			elif self.type == self.IS_HD:
+				return video_width > 1025 and video_width <= 1920 and video_height >= 481 and video_height < 1440 or video_width >= 960 and video_height == 720
+			elif self.type == self.IS_SD:
+				return video_width > 1 and video_width <= 1024 and video_height > 1 and video_height <= 578
+			elif self.type == self.IS_SD_AND_WIDESCREEN:
+				return video_height < 578 and video_aspect in WIDESCREEN
+			elif self.type == self.IS_SD_AND_NOT_WIDESCREEN:
+				return video_height < 578 and video_aspect not in WIDESCREEN
+			elif self.type == self.IS_1080:
+				return video_width >= 1367 and video_width <= 1920 and video_height >= 768 and video_height <= 1440
+			elif self.type == self.IS_720:
+				return video_width >= 1025 and video_width <= 1366 and video_height >= 481 and video_height <= 768 or video_width >= 960 and video_height == 720
+			elif self.type == self.IS_576:
+				return video_width > 1 and video_width <= 1024 and video_height > 481 and video_height <= 578
+			elif self.type == self.IS_480:
+				return video_width > 1 and video_width <= 1024 and video_height > 1 and video_height <= 480
+			elif self.type == self.IS_4K:
+				return video_width >= 1921 and video_height >= 1440
+			elif self.type == self.PROGRESSIVE and not isRef:
+				return bool(self._getProgressive(info))
+			elif self.type == self.IS_SDR and not isRef:
+				return info.getInfo(iServiceInformation.sGamma) == 0
+			elif self.type == self.IS_HDR and not isRef:
+				return info.getInfo(iServiceInformation.sGamma) == 1
+			elif self.type == self.IS_HDR10 and not isRef:
+				return info.getInfo(iServiceInformation.sGamma) == 2
+			elif self.type == self.IS_HLG and not isRef:
+				return info.getInfo(iServiceInformation.sGamma) == 3
+			elif self.type == self.IS_HDR10_FILE:
+				return self._readHDRType() == 1
+			elif self.type == self.IS_HLG_FILE:
+				return self._readHDRType() == 2
+			elif self.type == self.IS_DV_FILE:
+				return self._readHDRType() == 3
+			elif self.type == self.IS_ANYHDR_FILE:
+				return self._readHDRType() > 0
+			elif self.type == self.HDR_TYPE and not isRef:
+				return self._readHDRType() > 0
+			elif self.type == self.IS_VIDEO_MPEG2 and not isRef:
+				return info.getInfo(iServiceInformation.sVideoType) == 0
+			elif self.type == self.IS_VIDEO_AVC and not isRef:
+				return info.getInfo(iServiceInformation.sVideoType) == 1
+			elif self.type == self.IS_VIDEO_HEVC and not isRef:
+				if info.getInfoString(iServiceInformation.sServiceref).startswith("5002") and info.getInfo(iServiceInformation.sVideoType) == -1:
+					return 7
+				else:
+					return info.getInfo(iServiceInformation.sVideoType) == 7
 		return False
 
 	boolean = property(getBoolean)
@@ -451,18 +507,9 @@ class ServiceInfo(Poll, Converter):
 				video_height = info.getInfo(iServiceInformation.sVideoHeight)
 			return str(video_height)
 		elif self.type == self.FRAMERATE:
-			video_rate = None
-			if os_path.exists("/proc/stb/vmpeg/0/framerate"):
-				f = open("/proc/stb/vmpeg/0/framerate", "r")
-				try:
-					video_rate = f.read()
-				except:
-					pass
-				f.close()
-			if not video_rate:
-				video_rate = info.getInfo(iServiceInformation.sFrameRate)
-			return str(video_rate)
-
+			return str(getFrameRate(info))
+		elif self.type == self.HDR_TYPE:
+			return self._readHDRType()
 		return -1
 
 	value = property(getValue)

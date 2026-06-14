@@ -8,28 +8,32 @@
 #include <lib/base/object.h>
 #include <lib/dvb/epgcache.h>
 #include <lib/dvb/decoder.h>
+#include <lib/dvb/dvb.h>
+#include <lib/dvb/db.h>
 #include <lib/components/file_eraser.h>
 #include <lib/gui/esubtitle.h>
 #include <lib/service/servicemp3.h>
 #include <lib/service/servicemp3record.h>
 #include <lib/service/service.h>
 #include <lib/gdi/gpixmap.h>
+#include <lib/dvb/subtitle.h>
+
+#include <lib/base/cfile.h>
 
 #include <string>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <vector>
+#include <lib/base/estring.h>
 
 #include <gst/gst.h>
 #include <gst/pbutils/missing-plugins.h>
 #include <sys/stat.h>
 
-#include <sys/time.h>
-
-#if HAVE_ALIEN5
-extern "C" {
-#include <codec.h>
-}
-#endif
-
-#define HTTP_TIMEOUT 10
+#define HTTP_TIMEOUT 60
 
 /*
  * UNUSED variable from service reference is now used as buffer flag for gstreamer
@@ -68,38 +72,6 @@ typedef enum
 	GST_PLAY_FLAG_FORCE_FILTERS = (1 << 11),
 } GstPlayFlags;
 
-/* static declarations */
-static bool first_play_eServicemp3 = false;
-static GstElement *dvb_audiosink, *dvb_videosink, *dvb_subsink;
-static bool dvb_audiosink_ok, dvb_videosink_ok, dvb_subsink_ok;
-
-/*static functions */
-
-/* Handy asyncrone timers for developpers */
-/* It could be used for a hack to set somewhere a timeout which does not interupt or blocks signals */
-static void gst_sleepms(uint32_t msec)
-{
-	//does not interfere with signals like sleep and usleep do
-	struct timespec req_ts;
-	req_ts.tv_sec = msec / 1000;
-	req_ts.tv_nsec = (msec % 1000) * 1000000L;
-	int32_t olderrno = errno; // Some OS seem to set errno to ETIMEDOUT when sleeping
-	while (1)
-	{
-		/* Sleep for the time specified in req_ts. If interrupted by a
-		signal, place the remaining time left to sleep back into req_ts. */
-		int rval = nanosleep (&req_ts, &req_ts);
-		if (rval == 0)
-			break; // Completed the entire sleep time; all done.
-		else if (errno == EINTR)
-			continue; // Interrupted by a signal. Try again.
-		else
-			break; // Some other error; bail out.
-	}
-	errno = olderrno;
-}
-
-
 // eServiceFactoryMP3
 
 /*
@@ -119,33 +91,50 @@ eServiceFactoryMP3::eServiceFactoryMP3()
 	{
 		std::list<std::string> extensions;
 		extensions.push_back("dts");
-		extensions.push_back("mp2");
 		extensions.push_back("mp3");
-		extensions.push_back("ogg");
-		extensions.push_back("ogm");
-		extensions.push_back("ogv");
-		extensions.push_back("mpg");
-		extensions.push_back("vob");
 		extensions.push_back("wav");
 		extensions.push_back("wave");
+		extensions.push_back("oga");
+		extensions.push_back("ogg");
+		extensions.push_back("flac");
+		extensions.push_back("m4a");
+		extensions.push_back("mp2");
+		extensions.push_back("m2a");
+		extensions.push_back("wma");
+		extensions.push_back("ac3");
+		extensions.push_back("mka");
+		extensions.push_back("aac");
+		extensions.push_back("ape");
+		extensions.push_back("alac");
+		extensions.push_back("mpg");
+		extensions.push_back("vob");
 		extensions.push_back("m4v");
 		extensions.push_back("mkv");
 		extensions.push_back("avi");
 		extensions.push_back("divx");
 		extensions.push_back("dat");
-		extensions.push_back("flac");
 		extensions.push_back("flv");
 		extensions.push_back("mp4");
 		extensions.push_back("mov");
-		extensions.push_back("m4a");
+		extensions.push_back("wmv");
+		extensions.push_back("asf");
 		extensions.push_back("3gp");
 		extensions.push_back("3g2");
-		extensions.push_back("asf");
-		extensions.push_back("wmv");
-		extensions.push_back("wma");
-		extensions.push_back("webm");
+		extensions.push_back("mpeg");
+		extensions.push_back("mpe");
+		extensions.push_back("rm");
+		extensions.push_back("rmvb");
+		extensions.push_back("ogm");
+		extensions.push_back("ogv");
 		extensions.push_back("m3u8");
 		extensions.push_back("stream");
+		extensions.push_back("webm");
+		extensions.push_back("amr");
+		extensions.push_back("au");
+		extensions.push_back("mid");
+		extensions.push_back("wv");
+		extensions.push_back("pva");
+		extensions.push_back("wtv");
 		sc->addServiceFactory(eServiceFactoryMP3::id, this, extensions);
 	}
 
@@ -163,53 +152,10 @@ eServiceFactoryMP3::~eServiceFactoryMP3()
 
 DEFINE_REF(eServiceFactoryMP3)
 
-static void create_gstreamer_sinks()
-{
-	dvb_subsink = dvb_audiosink = dvb_videosink = NULL;
-	dvb_subsink_ok = dvb_audiosink_ok = dvb_videosink_ok = false;
-	dvb_audiosink = gst_element_factory_make("dvbaudiosink", NULL);
-	if(dvb_audiosink)
-	{
-		gst_object_ref_sink(dvb_audiosink);
-		eDebug("[eServiceFactoryMP3] **** dvb_audiosink created ***");
-		dvb_audiosink_ok = true;
-	}
-	else
-		eDebug("[eServiceFactoryMP3] **** audio_sink NOT created missing plugin dvbaudiosink ****");
-	dvb_videosink = gst_element_factory_make("dvbvideosink", NULL);
-	if(dvb_videosink)
-	{
-		gst_object_ref_sink(dvb_videosink);
-		eDebug("[eServiceFactoryMP3] **** dvb_videosink created ***");
-		dvb_videosink_ok = true;
-	}
-	else
-		eDebug("[eServiceFactoryMP3] **** dvb_videosink NOT created missing plugin dvbvideosink ****");
-	dvb_subsink = gst_element_factory_make("subsink", NULL);
-	if(dvb_subsink)
-	{
-		gst_object_ref_sink(dvb_subsink);
-		eDebug("[eServiceFactoryMP3] **** dvb_subsink created ***");
-		dvb_subsink_ok = true;
-	}
-	else
-		eDebug("[eServiceFactoryMP3] **** dvb_subsink NOT created missing plugin subsink ****");
-}
-
 	// iServiceHandler
 RESULT eServiceFactoryMP3::play(const eServiceReference &ref, ePtr<iPlayableService> &ptr)
 {
-	// check resources...
-	// creating gstreamer sinks for the very fisrt media
-	if(first_play_eServicemp3)
-		m_eServicemp3_counter++;
-	else
-	{
-		first_play_eServicemp3 = true;
-		m_eServicemp3_counter = 1;
-		create_gstreamer_sinks();
-	}
-	eDebug("[eServiceFactoryMP3] ****new play service total services played is %d****", m_eServicemp3_counter);
+		// check resources...
 	ptr = new eServiceMP3(ref);
 	return 0;
 }
@@ -269,7 +215,7 @@ RESULT eMP3ServiceOfflineOperations::deleteFromDisk(int simulate)
 
 		for (std::list<std::string>::iterator i(res.begin()); i != res.end(); ++i)
 		{
-			//eDebug("[eMP3ServiceOfflineOperations] Removing %s...", i->c_str());
+			eDebug("[eMP3ServiceOfflineOperations] Removing %s...", i->c_str());
 			if (eraser)
 				eraser->erase(i->c_str());
 			else
@@ -316,21 +262,77 @@ eStaticServiceMP3Info::eStaticServiceMP3Info()
 
 RESULT eStaticServiceMP3Info::getName(const eServiceReference &ref, std::string &name)
 {
-	if ( ref.name.length() )
+	if (ref.name.length())
 		name = ref.name;
 	else
 	{
+		if (endsWith(ref.path, ".stream") && !m_parser.parseMeta(ref.path)) {
+			name = m_parser.m_name;
+			return 0;
+		}
 		size_t last = ref.path.rfind('/');
 		if (last != std::string::npos)
 			name = ref.path.substr(last+1);
 		else
 			name = ref.path;
 	}
+
 	return 0;
 }
 
-int eStaticServiceMP3Info::getLength(const eServiceReference &ref)
-{
+
+/**
+ * @brief eStaticServiceMP3Info::getLength
+ *
+ * Retrieve the playback length (in whole seconds) for the given service reference.
+ *
+ * Operation:
+ *  - Attempts to parse metadata via m_parser.parseMeta(ref.path). If parsing
+ *    succeeds (parseMeta returns 0), uses m_parser.m_length (interpreted in
+ *    MPEG timebase units) and returns m_parser.m_length / MPEG_TIMEBASE.
+ *  - If parsing fails, falls back to reading a sidecar ".cuts" file at
+ *    ref.path + ".cuts". The file is read as a sequence of records:
+ *      [uint64_t where (big-endian)] [uint32_t what (network byte order)]
+ *    For each record, if ntohl(what) == CUT_TYPE_LENGTH, returns
+ *    be64toh(where) / MPEG_TIMEBASE.
+ *
+ * Parameters:
+ *  - ref: reference to the service whose length is requested (path used for
+ *         metadata parsing and .cuts filename).
+ *
+ * Return value:
+ *  - non-negative int: length in seconds (fractional part discarded).
+ *  - -1: if metadata cannot be obtained, the .cuts file cannot be opened, or
+ *         no CUT_TYPE_LENGTH entry is found.
+ *
+ * Notes:
+ *  - MPEG_TIMEBASE is 90000.
+ *  - The function performs file I/O and endian conversions (ntohl, be64toh).
+ */
+int eStaticServiceMP3Info::getLength(const eServiceReference& ref) {
+	constexpr int MPEG_TIMEBASE = 90000;
+
+	eDebug("[eStaticServiceMP3Info] getLength called for ref: %s", ref.path.c_str());
+	if (m_parser.parseMeta(ref.path) == 0)
+		return static_cast<int>(m_parser.m_length / MPEG_TIMEBASE);
+
+	/* Fallback: read CUT_TYPE_LENGTH from .cuts file */
+	std::string filename = ref.path + ".cuts";
+	std::ifstream file(filename, std::ios::binary);
+
+	if (!file)
+		return -1;
+
+	uint64_t where;
+	uint32_t what;
+
+	while (file.read(reinterpret_cast<char*>(&where), sizeof(where)) && file.read(reinterpret_cast<char*>(&what), sizeof(what))) {
+		if (ntohl(what) == 5) // CUT_TYPE_LENGTH
+		{
+			return static_cast<int>(be64toh(where) / MPEG_TIMEBASE);
+		}
+	}
+
 	return -1;
 }
 
@@ -340,7 +342,7 @@ int eStaticServiceMP3Info::getInfo(const eServiceReference &ref, int w)
 	{
 	case iServiceInformation::sTimeCreate:
 		{
-			struct stat s;
+			struct stat s = {};
 			if (stat(ref.path.c_str(), &s) == 0)
 			{
 				return s.st_mtime;
@@ -349,7 +351,7 @@ int eStaticServiceMP3Info::getInfo(const eServiceReference &ref, int w)
 		break;
 	case iServiceInformation::sFileSize:
 		{
-			struct stat s;
+			struct stat s = {};
 			if (stat(ref.path.c_str(), &s) == 0)
 			{
 				return s.st_size;
@@ -362,7 +364,7 @@ int eStaticServiceMP3Info::getInfo(const eServiceReference &ref, int w)
 
 long long eStaticServiceMP3Info::getFileSize(const eServiceReference &ref)
 {
-	struct stat s;
+	struct stat s = {};
 	if (stat(ref.path.c_str(), &s) == 0)
 	{
 		return s.st_size;
@@ -488,53 +490,81 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 	m_cuesheet_changed(0),
 	m_cutlist_enabled(1),
 	m_ref(ref),
-	m_pump(eApp, 1)
+	m_pump(eApp, 1, "Servicemp3")
 {
 	m_subtitle_sync_timer = eTimer::create(eApp);
+	m_dvb_subtitle_sync_timer = eTimer::create(eApp);
+	m_dvb_subtitle_parser = new eDVBSubtitleParser();
+	m_dvb_subtitle_parser->connectNewPage(sigc::mem_fun(*this, &eServiceMP3::newDVBSubtitlePage), m_new_dvb_subtitle_page_connection);
+#ifdef PASSTHROUGH_FIX
+	m_passthrough_fix_timer = eTimer::create(eApp);
+#endif
 	m_stream_tags = 0;
 	m_currentAudioStream = -1;
 	m_currentSubtitleStream = -1;
-	m_cachedSubtitleStream = 0; /* report the first subtitle stream to be 'cached'. TODO: use an actual cache. */
+	m_cachedSubtitleStream = -2; /* report subtitle stream to be 'cached'. TODO: use an actual cache. */
+	m_autoturnon = eConfigManager::getConfigBoolValue("config.subtitles.pango_autoturnon", true);
 	m_subtitle_widget = 0;
 	m_currentTrickRatio = 1.0;
-	m_buffer_size = 5LL * 1024LL * 1024LL;
+	m_buffer_size = 5 * 1024 * 1024;
 	m_ignore_buffering_messages = 0;
 	m_is_live = false;
 	m_use_prefillbuffer = false;
 	m_paused = false;
-	m_first_paused = false;
+	m_clear_buffers = true;
+	m_initial_start = false;
+	m_send_ev_start = true;
+	m_seek_paused = false;
 	m_cuesheet_loaded = false; /* cuesheet CVR */
-	m_audiosink_not_running = false;
 	m_use_chapter_entries = false; /* TOC chapter support CVR */
-	m_play_position_timer = eTimer::create(eApp);
-	CONNECT(m_play_position_timer->timeout, eServiceMP3::playPositionTiming);
-	m_last_seek_count = -10;
-	m_seeking_or_paused = false;
-	m_to_paused = false;
-	m_last_seek_pos = 0;
-	m_media_lenght = 0;
-	m_useragent = "Enigma2 HbbTV/1.1.1 (+PVR+RTSP+DL;openHDF;;;)";
+	m_last_seek_pos = 0; /* CVR last seek position */
+	m_useragent = "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.113 Safari/537.36";
 	m_extra_headers = "";
 	m_download_buffer_path = "";
 	m_prev_decoder_time = -1;
 	m_decoder_time_valid_state = 0;
 	m_errorInfo.missing_codec = "";
+	audioSink = videoSink = NULL;
 	m_decoder = NULL;
-	m_subs_to_pull_handler_id = m_notify_source_handler_id = m_notify_element_added_handler_id = 0;
+
+	std::string sref = ref.toString();
+	eDebug("[eServiceMP3] Init start %s", ref.toString().c_str());
+	if (!sref.empty())
+	{
+		eDebug("[eServiceMP3] Init start !sref.empty()");
+		std::vector<eIPTVDBItem> &iptv_services = eDVBDB::getInstance()->iptv_services;
+		for(std::vector<eIPTVDBItem>::iterator it = iptv_services.begin(); it != iptv_services.end(); ++it)
+		{
+			if (sref.find(it->s_ref) != std::string::npos)
+			{
+				m_currentAudioStream = it->ampeg_pid;
+				m_currentSubtitleStream = it->subtitle_pid;
+				m_cachedSubtitleStream = m_currentSubtitleStream;
+				eDebug("[eServiceMP3] Init start iptv_service use sref pid's A: %d; S: %d", m_currentAudioStream, it->subtitle_pid);
+				break;
+			}
+		}
+	}
 
 	CONNECT(m_subtitle_sync_timer->timeout, eServiceMP3::pushSubtitles);
+	CONNECT(m_dvb_subtitle_sync_timer->timeout, eServiceMP3::pushDVBSubtitles);
 	CONNECT(m_pump.recv_msg, eServiceMP3::gstPoll);
 	CONNECT(m_nownext_timer->timeout, eServiceMP3::updateEpgCacheNowNext);
+#ifdef PASSTHROUGH_FIX
+	CONNECT(m_passthrough_fix_timer->timeout, eServiceMP3::forceAudioReset);
+#endif
+
 	m_aspect = m_width = m_height = m_framerate = m_progressive = m_gamma = -1;
+	m_hdr_type = 0;
 
 	m_state = stIdle;
 	m_coverart = false;
-	m_subtitles_paused = false;
-	// eDebug("[eServiceMP3] construct!");
+	eDebug("[eServiceMP3] construct!");
 
 	const char *filename;
 	std::string filename_str;
 	size_t pos = m_ref.path.find('#');
+	size_t pos_q = m_ref.path.find('?');
 	if (pos != std::string::npos && (m_ref.path.compare(0, 4, "http") == 0 || m_ref.path.compare(0, 4, "rtsp") == 0))
 	{
 		filename_str = m_ref.path.substr(0, pos);
@@ -553,58 +583,71 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 		}
 	}
 	else
+	{
+		filename_str = m_ref.path;
 		filename = m_ref.path.c_str();
+	}
 
-	if(!m_ref.alternativeurl.empty())
-		filename = m_ref.alternativeurl.c_str();
+	std::string realFilename_str;
+	const char *realFilename;
 
-	const char *ext = strrchr(filename, '.');
+	if (pos_q != std::string::npos)
+	{
+		realFilename_str = filename_str.substr(0, pos_q);
+		realFilename = realFilename_str.c_str();
+	}
+	else
+		realFilename = filename_str.c_str();
+
+	const char *ext = strrchr(realFilename, '.');
 	if (!ext)
-		ext = filename + strlen(filename);
+		ext = realFilename + strlen(realFilename);
+
+	eDebug("[ServiceMP3] ext = %s", ext);
 
 	m_sourceinfo.is_video = FALSE;
 	m_sourceinfo.audiotype = atUnknown;
-	if ( (strcasecmp(ext, ".mpeg") && strcasecmp(ext, ".mpg") && strcasecmp(ext, ".vob") && strcasecmp(ext, ".bin") && strcasecmp(ext, ".dat") ) == 0 )
+	if (strcasecmp(ext, ".mpeg") == 0 || strcasecmp(ext, ".mpe") == 0 || strcasecmp(ext, ".mpg") == 0 || strcasecmp(ext, ".vob") == 0 || strcasecmp(ext, ".bin") == 0)
 	{
 		m_sourceinfo.containertype = ctMPEGPS;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".ts") == 0 )
+	else if (strcasecmp(ext, ".ts") == 0)
 	{
 		m_sourceinfo.containertype = ctMPEGTS;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".mkv") == 0 )
+	else if (strcasecmp(ext, ".mkv") == 0)
 	{
 		m_sourceinfo.containertype = ctMKV;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".ogm") == 0 || strcasecmp(ext, ".ogv") == 0)
+	else if (strcasecmp(ext, ".ogm") == 0 || strcasecmp(ext, ".ogv") == 0)
 	{
 		m_sourceinfo.containertype = ctOGG;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".avi") == 0 || strcasecmp(ext, ".divx") == 0)
+	else if (strcasecmp(ext, ".avi") == 0 || strcasecmp(ext, ".divx") == 0)
 	{
 		m_sourceinfo.containertype = ctAVI;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".mp4") == 0 || strcasecmp(ext, ".mov") == 0 || strcasecmp(ext, ".m4v") == 0 || strcasecmp(ext, ".3gp") == 0 || strcasecmp(ext, ".3g2") == 0)
+	else if (strcasecmp(ext, ".mp4") == 0 || strcasecmp(ext, ".mov") == 0 || strcasecmp(ext, ".m4v") == 0 || strcasecmp(ext, ".3gp") == 0 || strcasecmp(ext, ".3g2") == 0)
 	{
 		m_sourceinfo.containertype = ctMP4;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".asf") == 0 || strcasecmp(ext, ".wmv") == 0)
+	else if (strcasecmp(ext, ".asf") == 0 || strcasecmp(ext, ".wmv") == 0)
 	{
 		m_sourceinfo.containertype = ctASF;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".webm") == 0)
+	else if (strcasecmp(ext, ".webm") == 0)
 	{
-		m_sourceinfo.containertype = ctMKV;
+		m_sourceinfo.containertype = ctWEBM;
 		m_sourceinfo.is_video = TRUE;
 	}
-	else if ( strcasecmp(ext, ".m4a") == 0 )
+	else if (strcasecmp(ext, ".m4a") == 0 || strcasecmp(ext, ".alac") == 0)
 	{
 		m_sourceinfo.containertype = ctMP4;
 		m_sourceinfo.audiotype = atAAC;
@@ -614,41 +657,46 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 		m_sourceinfo.containertype = ctDRA;
 		m_sourceinfo.audiotype = atDRA;
 	}
-	else if ( strcasecmp(ext, ".m3u8") == 0 )
+	else if (strcasecmp(ext, ".m3u8") == 0)
 		m_sourceinfo.is_hls = TRUE;
-	else if ( strcasecmp(ext, ".mp3") == 0 )
-	{
+	else if (strcasecmp(ext, ".mp3") == 0)
+	{	
 		m_sourceinfo.audiotype = atMP3;
 		m_sourceinfo.is_audio = TRUE;
 	}
-	else if ( strcasecmp(ext, ".wma") == 0 )
+	else if (strcasecmp(ext, ".wma") == 0)
 	{
 		m_sourceinfo.audiotype = atWMA;
 		m_sourceinfo.is_audio = TRUE;
 	}
-	else if ( strcasecmp(ext, ".wav") == 0 )
+	else if (strcasecmp(ext, ".wav") == 0 || strcasecmp(ext, ".wave") == 0 || strcasecmp(ext, ".wv") == 0)
 	{
 		m_sourceinfo.audiotype = atPCM;
 		m_sourceinfo.is_audio = TRUE;
 	}
-	else if ( strcasecmp(ext, ".dts") == 0 )
+	else if (strcasecmp(ext, ".dts") == 0)
 	{
 		m_sourceinfo.audiotype = atDTS;
 		m_sourceinfo.is_audio = TRUE;
 	}
-	else if ( strcasecmp(ext, ".flac") == 0 )
+	else if (strcasecmp(ext, ".flac") == 0)
 	{
 		m_sourceinfo.audiotype = atFLAC;
 		m_sourceinfo.is_audio = TRUE;
 	}
-	else if ( strcasecmp(ext, ".cda") == 0)
+	else if (strcasecmp(ext, ".ac3") == 0)
+	{
+		m_sourceinfo.audiotype = atAC3;
+		m_sourceinfo.is_audio = TRUE;
+	}
+	else if (strcasecmp(ext, ".cda") == 0)
 		m_sourceinfo.containertype = ctCDA;
-	if ( strcasecmp(ext, ".dat") == 0 )
+	if (strcasecmp(ext, ".dat") == 0)
 	{
 		m_sourceinfo.containertype = ctVCD;
 		m_sourceinfo.is_video = TRUE;
 	}
-	if ( strstr(filename, "://") )
+	if (strstr(filename, "://"))
 		m_sourceinfo.is_streaming = TRUE;
 
 	gchar *uri;
@@ -690,7 +738,7 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 	}
 	else if ( m_sourceinfo.containertype == ctCDA )
 	{
-		int i_track = atoi(filename+(strlen(filename) - 6));
+		int i_track = atoi(filename+17);
 		uri = g_strdup_printf ("cdda://%i", i_track);
 	}
 	else if ( m_sourceinfo.containertype == ctVCD )
@@ -718,29 +766,6 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 	m_gst_playbin = gst_element_factory_make("playbin", "playbin");
 	if ( m_gst_playbin )
 	{
-		if(dvb_audiosink)
-		{
-			if (m_sourceinfo.is_audio)
-			{
-				g_object_set(dvb_audiosink, "e2-sync", TRUE, NULL);
-				g_object_set(dvb_audiosink, "e2-async", TRUE, NULL);
-			}
-			else
-			{
-				g_object_set(dvb_audiosink, "e2-sync", FALSE, NULL);
-				g_object_set(dvb_audiosink, "e2-async", FALSE, NULL);
-			}
-			g_object_set(m_gst_playbin, "audio-sink", dvb_audiosink, NULL);
-		}
-		if(dvb_videosink && !m_sourceinfo.is_audio)
-		{
-			g_object_set(dvb_videosink, "e2-sync", FALSE, NULL);
-			g_object_set(dvb_videosink, "e2-async", FALSE, NULL);
-			g_object_set(m_gst_playbin, "video-sink", dvb_videosink, NULL);
-		}
-#if HAVE_ALIEN5
-		aml_set_mediaplay_source((void *)m_gst_playbin,(int)m_sourceinfo.is_audio);
-#endif
 		/*
 		 * avoid video conversion, let the dvbmediasink handle that using native video flag
 		 * volume control is done by hardware, do not use soft volume flag
@@ -750,12 +775,12 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 
 		if ( m_sourceinfo.is_streaming )
 		{
-			m_notify_source_handler_id = g_signal_connect (m_gst_playbin, "notify::source", G_CALLBACK (playbinNotifySource), this);
+			g_signal_connect (G_OBJECT (m_gst_playbin), "notify::source", G_CALLBACK (playbinNotifySource), this);
 			if (m_download_buffer_path != "")
 			{
 				/* use progressive download buffering */
 				flags |= GST_PLAY_FLAG_DOWNLOAD;
-				m_notify_element_added_handler_id = g_signal_connect(m_gst_playbin, "element-added", G_CALLBACK(handleElementAdded), this);
+				g_signal_connect(G_OBJECT(m_gst_playbin), "element-added", G_CALLBACK(handleElementAdded), this);
 				/* limit file size */
 				g_object_set(m_gst_playbin, "ring-buffer-max-size", (guint64)(8LL * 1024LL * 1024LL), NULL);
 			}
@@ -764,45 +789,34 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 			 * (progressive download might not work for all formats)
 			 */
 			flags |= GST_PLAY_FLAG_BUFFERING;
-			/* increase the default 2 second / 2 MB buffer limitations to 10s / 10MB */
-			g_object_set(m_gst_playbin, "buffer-duration", (gint64)(5LL * GST_SECOND), NULL);
-			g_object_set(m_gst_playbin, "buffer-size", m_buffer_size, NULL);
+			/* increase the default 2 second / 2 MB buffer limitations to 5s / 5MB */
+			g_object_set(G_OBJECT(m_gst_playbin), "buffer-duration", 5LL * GST_SECOND, NULL);
+			g_object_set(G_OBJECT(m_gst_playbin), "buffer-size", m_buffer_size, NULL);
 			if (m_sourceinfo.is_hls)
-				g_object_set(m_gst_playbin, "connection-speed", (guint64)(4495000LL), NULL);
+				g_object_set(G_OBJECT(m_gst_playbin), "connection-speed", (guint64)(4495000LL), NULL);
 		}
-		g_object_set (m_gst_playbin, "flags", flags, NULL);
-		g_object_set (m_gst_playbin, "uri", uri, NULL);
-		if (dvb_subsink)
+		g_object_set (G_OBJECT (m_gst_playbin), "flags", flags, NULL);
+		g_object_set (G_OBJECT (m_gst_playbin), "uri", uri, NULL);
+		GstElement *subsink = gst_element_factory_make("subsink", "subtitle_sink");
+		if (!subsink)
+			eDebug("[eServiceMP3] sorry, can't play: missing gst-plugin-subsink");
+		else
 		{
-			m_subs_to_pull_handler_id = g_signal_connect (dvb_subsink, "new-buffer", G_CALLBACK (gstCBsubtitleAvail), this);
-			g_object_set (dvb_subsink, "caps", gst_caps_from_string("text/plain; text/x-plain; text/x-raw; text/x-pango-markup; subpicture/x-dvd; subpicture/x-pgs"), NULL);
-			g_object_set (m_gst_playbin, "text-sink", dvb_subsink, NULL);
-			g_object_set (m_gst_playbin, "current-text", m_currentSubtitleStream, NULL);
+			m_subs_to_pull_handler_id = g_signal_connect (subsink, "new-buffer", G_CALLBACK (gstCBsubtitleAvail), this);
+			g_object_set (G_OBJECT (subsink), "caps", gst_caps_from_string("text/plain; text/x-plain; text/x-raw; text/x-pango-markup; subpicture/x-dvd; subpicture/x-dvb; subpicture/x-pgs"), NULL);
+			g_object_set (G_OBJECT (m_gst_playbin), "text-sink", subsink, NULL);
+			g_object_set (G_OBJECT (m_gst_playbin), "current-text", m_currentSubtitleStream, NULL);
 		}
 		GstBus *bus = gst_pipeline_get_bus(GST_PIPELINE (m_gst_playbin));
 		gst_bus_set_sync_handler(bus, gstBusSyncHandler, this, NULL);
 		gst_object_unref(bus);
 
 		if (suburi != NULL)
-			g_object_set (m_gst_playbin, "suburi", suburi, NULL);
-		else
-		{
-			char srt_filename[ext - filename + 5];
-			strncpy(srt_filename,filename, ext - filename);
-			srt_filename[ext - filename] = '\0';
-			strcat(srt_filename, ".srt");
-			if (::access(srt_filename, R_OK) >= 0)
-			{
-				gchar *luri = g_filename_to_uri(srt_filename, NULL, NULL);
-				eDebug("[eServiceMP3] subtitle uri: %s", luri);
-				g_object_set (m_gst_playbin, "suburi", luri, NULL);
-				g_free(luri);
-			}
-		}
+			g_object_set (G_OBJECT (m_gst_playbin), "suburi", suburi, NULL);
 	} else
 	{
 		m_event((iPlayableService*)this, evUser+12);
-		m_gst_playbin = NULL;
+		m_gst_playbin = 0;
 		m_errorInfo.error_message = "failed to create GStreamer pipeline!\n";
 
 		eDebug("[eServiceMP3] sorry, can't play: %s",m_errorInfo.error_message.c_str());
@@ -815,26 +829,19 @@ eServiceMP3::eServiceMP3(eServiceReference ref):
 eServiceMP3::~eServiceMP3()
 {
 	// disconnect subtitle callback
+	GstElement *subsink = gst_bin_get_by_name(GST_BIN(m_gst_playbin), "subtitle_sink");
 
-	if (dvb_subsink)
+	if (subsink)
 	{
-		g_signal_handler_disconnect (dvb_subsink, m_subs_to_pull_handler_id);
-		if (m_subtitle_widget)
-			disableSubtitles();
+		g_signal_handler_disconnect (subsink, m_subs_to_pull_handler_id);
+		gst_object_unref(subsink);
 	}
+
+	if (m_subtitle_widget) m_subtitle_widget->destroy();
+	m_subtitle_widget = 0;
 
 	if (m_gst_playbin)
 	{
-		if(m_notify_source_handler_id)
-		{
-			g_signal_handler_disconnect(m_gst_playbin, m_notify_source_handler_id);
-			m_notify_source_handler_id = 0;
-		}
-		if(m_notify_element_added_handler_id)
-		{
-			g_signal_handler_disconnect(m_gst_playbin, m_notify_element_added_handler_id);
-			m_notify_element_added_handler_id = 0;
-		}
 		// disconnect sync handler callback
 		GstBus *bus = gst_pipeline_get_bus(GST_PIPELINE (m_gst_playbin));
 		gst_bus_set_sync_handler(bus, NULL, NULL, NULL);
@@ -851,20 +858,48 @@ eServiceMP3::~eServiceMP3()
 	if (m_stream_tags)
 		gst_tag_list_free(m_stream_tags);
 
+	if (audioSink)
+	{
+		gst_object_unref(GST_OBJECT(audioSink));
+		audioSink = NULL;
+	}
+	if (videoSink)
+	{
+		gst_object_unref(GST_OBJECT(videoSink));
+		videoSink = NULL;
+	}
 	if (m_gst_playbin)
 	{
 		gst_object_unref (GST_OBJECT (m_gst_playbin));
-		m_ref.path.clear();
-		m_ref.name.clear();
-		m_media_lenght = 0;
-		m_play_position_timer->stop();
-		m_last_seek_pos = 0;
-		m_last_seek_count = -10;
-		m_seeking_or_paused = false;
-		m_to_paused = false;
-		eDebug("[eServiceMP3] **** PIPELINE DESTRUCTED ****");
+		eDebug("[eServiceMP3] destruct!");
 	}
+	m_new_dvb_subtitle_page_connection = 0;
 }
+
+#ifdef PASSTHROUGH_FIX
+void eServiceMP3::forceAudioReset()
+{
+	if (!eConfigManager::getConfigBoolValue("config.av.passthrough_fix", false))
+		return;
+	// Toggle Bluetooth audio off->on->off to force audio driver reinitialization
+	std::string btaudio = CFile::read("/proc/stb/audio/btaudio");
+	if (!btaudio.empty() && btaudio.find("off") != std::string::npos)
+	{
+		eDebug("[eDVBSoftDecoder] Force audio reset: toggling btaudio on and back off");
+		CFile::writeStr("/proc/stb/audio/btaudio", "on");
+		CFile::writeStr("/proc/stb/audio/btaudio", "off");
+	}
+
+	if (btaudio.empty())
+	{
+		int currAudioIndex = getCurrentTrack();
+		selectAudioStream(currAudioIndex, true);
+	}
+
+	m_clear_buffers = true;
+	clearBuffers();
+}
+#endif
 
 void eServiceMP3::updateEpgCacheNowNext()
 {
@@ -915,6 +950,30 @@ DEFINE_REF(eServiceMP3);
 
 DEFINE_REF(GstMessageContainer);
 
+void eServiceMP3::setCacheEntry(bool isAudio, int pid)
+{
+	bool hasFoundItem = false;
+
+	std::vector<eIPTVDBItem> &iptv_services = eDVBDB::getInstance()->iptv_services;
+	for(std::vector<eIPTVDBItem>::iterator it = iptv_services.begin(); it != iptv_services.end(); ++it) {
+		if (m_ref.toString().find(it->s_ref) != std::string::npos) {
+			hasFoundItem = true;
+			if (isAudio) {
+				it->ampeg_pid = pid;
+			}
+			else
+			{
+				it->subtitle_pid = pid;
+			}
+			break;
+		}
+	}
+	if (!hasFoundItem) {
+		eIPTVDBItem item(m_sourceinfo.is_streaming ? m_ref.toReferenceString() : m_ref.toString(), isAudio ? pid : -1, -1, -1, -1, -1, -1, -1, isAudio ? -1 : pid, -1);
+		iptv_services.push_back(item);
+	}
+}
+
 RESULT eServiceMP3::connectEvent(const sigc::slot<void(iPlayableService*,int)> &event, ePtr<eConnection> &connection)
 {
 	connection = new eConnection((iPlayableService*)this, m_event.connect(event));
@@ -925,12 +984,11 @@ RESULT eServiceMP3::start()
 {
 	ASSERT(m_state == stIdle);
 
-	m_subtitles_paused = false;
 	if (m_gst_playbin)
 	{
-		eDebug("[eServiceMP3] *** starting pipeline ****");
+		eDebug("[eServiceMP3] starting pipeline");
 		GstStateChangeReturn ret;
-		ret = gst_element_set_state (m_gst_playbin, GST_STATE_READY);
+		ret = gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
 
 		switch(ret)
 		{
@@ -943,7 +1001,6 @@ RESULT eServiceMP3::start()
 			m_is_live = false;
 			break;
 		case GST_STATE_CHANGE_NO_PREROLL:
-			gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
 			m_is_live = true;
 			break;
 		default:
@@ -989,39 +1046,20 @@ RESULT eServiceMP3::stop()
 		gst_element_state_get_name(state),
 		gst_element_state_get_name(pending),
 		gst_element_state_change_return_get_name(ret));
+
 	ret = gst_element_set_state(m_gst_playbin, GST_STATE_NULL);
 	if (ret != GST_STATE_CHANGE_SUCCESS)
 		eDebug("[eServiceMP3] stop GST_STATE_NULL failure");
-	if(!m_sourceinfo.is_streaming && m_cuesheet_loaded)
-		saveCuesheet();
-	m_subtitles_paused = false;
+
+	saveCuesheet();
 	m_nownext_timer->stop();
-	/* make sure that media is stopped before proceeding further */
-	ret = gst_element_get_state(m_gst_playbin, &state, &pending, 5 * GST_SECOND);
-	eDebug("[eServiceMP3] **** TO NULL state:%s pending:%s ret:%s ****",
-		gst_element_state_get_name(state),
-		gst_element_state_get_name(pending),
-		gst_element_state_change_return_get_name(ret));
 
 	return 0;
-}
-
-void eServiceMP3::playPositionTiming()
-{
-	//eDebug("[eServiceMP3] ***** USE IOCTL POSITION ******");
-	if (m_last_seek_count >= 1)
-	{
-		if (m_last_seek_count == 19)
-			m_last_seek_count = 0;
-		else
-			m_last_seek_count++;
-	}
 }
 
 RESULT eServiceMP3::pause(ePtr<iPauseableService> &ptr)
 {
 	ptr=this;
-	eDebug("[eServiceMP3] pause(ePtr<iPauseableService> &ptr)");
 	return 0;
 }
 
@@ -1029,13 +1067,13 @@ RESULT eServiceMP3::setSlowMotion(int ratio)
 {
 	if (!ratio)
 		return 0;
-	eDebug("[eServiceMP3] setSlowMotion ratio=%.1f",1.0/(gdouble)ratio);
+	eDebug("[eServiceMP3] setSlowMotion ratio=%f",1.0/(gdouble)ratio);
 	return trickSeek(1.0/(gdouble)ratio);
 }
 
 RESULT eServiceMP3::setFastForward(int ratio)
 {
-	eDebug("[eServiceMP3] setFastForward ratio=%.1f",(gdouble)ratio);
+	eDebug("[eServiceMP3] setFastForward ratio=%i",ratio);
 	return trickSeek(ratio);
 }
 
@@ -1045,13 +1083,8 @@ RESULT eServiceMP3::pause()
 	if (!m_gst_playbin || m_state != stRunning)
 		return -1;
 
-	m_subtitles_paused = true;
-	m_subtitle_sync_timer->start(1, true);
 	eDebug("[eServiceMP3] pause");
-	if(!m_paused)
-		trickSeek(0.0);
-	else
-		eDebug("[eServiceMP3] Already Paused no need to pause");
+	trickSeek(0.0);
 
 	return 0;
 }
@@ -1061,9 +1094,6 @@ RESULT eServiceMP3::unpause()
 	if (!m_gst_playbin || m_state != stRunning)
 		return -1;
 
-	m_subtitles_paused = false;
-	m_decoder_time_valid_state = 0;
-	m_subtitle_sync_timer->start(1, true);
 	/* no need to unpase if we are not paused already */
 	if (m_currentTrickRatio == 1.0 && !m_paused)
 	{
@@ -1096,48 +1126,37 @@ RESULT eServiceMP3::getLength(pts_t &pts)
 		/* len is in nanoseconds. we have 90 000 pts per second. */
 
 	pts = len / 11111LL;
-	m_media_lenght = pts;
 	return 0;
 }
 
 RESULT eServiceMP3::seekToImpl(pts_t to)
 {
-	//eDebug("[eServiceMP3] seekToImpl pts_t to %" G_GINT64_FORMAT, (gint64)to);
 		/* convert pts to nanoseconds */
-	m_last_seek_pos = to;
+	m_last_seek_pos = to * 11111LL;
 	if (!gst_element_seek (m_gst_playbin, m_currentTrickRatio, GST_FORMAT_TIME, (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT),
-		GST_SEEK_TYPE_SET, (gint64)(m_last_seek_pos * 11111LL),
+		GST_SEEK_TYPE_SET, m_last_seek_pos,
 		GST_SEEK_TYPE_NONE, GST_CLOCK_TIME_NONE))
 	{
 		eDebug("[eServiceMP3] seekTo failed");
 		return -1;
 	}
-	if (m_paused || m_to_paused)
+
+	if (m_paused)
 	{
-		m_last_seek_count = 0;
 		m_event((iPlayableService*)this, evUpdatedInfo);
 	}
-	//eDebug("[eServiceMP3] seekToImpl DONE position %" G_GINT64_FORMAT, (gint64)m_last_seek_pos);
-	if (!m_paused)
-	{
-		if (!m_to_paused)
-		{
-			m_seeking_or_paused = false;
-			m_last_seek_count = 1;
-		}
-	}
+
 	return 0;
 }
 
 RESULT eServiceMP3::seekTo(pts_t to)
 {
 	RESULT ret = -1;
-	//eDebug("[eServiceMP3] seekTo(pts_t to)");
+
 	if (m_gst_playbin)
 	{
 		m_prev_decoder_time = -1;
 		m_decoder_time_valid_state = 0;
-		m_seeking_or_paused = true;
 		ret = seekToImpl(to);
 	}
 
@@ -1149,40 +1168,23 @@ RESULT eServiceMP3::trickSeek(gdouble ratio)
 {
 	if (!m_gst_playbin)
 		return -1;
-	//eDebug("[eServiceMP3] trickSeek %.1f", ratio);
 	GstState state, pending;
-	GstStateChangeReturn ret;
-	int pos_ret = -1;
-	pts_t pts;
-
 	if (ratio > -0.01 && ratio < 0.01)
 	{
-		//m_last_seek_count = 0;
-		pos_ret = getPlayPosition(pts);
-		m_to_paused = true;
 		gst_element_set_state(m_gst_playbin, GST_STATE_PAUSED);
-		//m_paused = true;
-		if ( pos_ret >= 0)
-			seekTo(pts);
 		/* pipeline sometimes block due to audio track issue off gstreamer.
 		If the pipeline is blocked up on pending state change to paused ,
-        this issue is solved by seek to playposition*/
-		ret = gst_element_get_state(m_gst_playbin, &state, &pending, 3LL * GST_SECOND);
+        this issue is solved be just reselecting the current audio track.*/
+		gst_element_get_state(m_gst_playbin, &state, &pending, 1 * GST_SECOND);
 		if (state == GST_STATE_PLAYING && pending == GST_STATE_PAUSED)
 		{
-			if (pos_ret >= 0)
-			{
-				eDebug("[eServiceMP3] blocked pipeline we need to flush playposition in pts at last pos before paused is %" G_GINT64_FORMAT, (gint64)pts);
-				seekTo(pts);
-
-			}
-			else if (getPlayPosition(pts) >= 0)
-			{
-				eDebug("[eServiceMP3] blocked pipeline we need to flush playposition in pts at paused is %" G_GINT64_FORMAT, (gint64)pts);
-				seekTo(pts);
-			}
+			m_clear_buffers = true;
+			if (m_currentAudioStream >= 0)
+				selectAudioStream(m_currentAudioStream, true);
+			else
+				selectAudioStream(0, true);
+			m_clear_buffers = false;
 		}
-		//m_last_seek_count = 0;
 		return 0;
 	}
 
@@ -1192,7 +1194,7 @@ RESULT eServiceMP3::trickSeek(gdouble ratio)
 		GstElement *source = NULL;
 		GstElementFactory *factory = NULL;
 		const gchar *name = NULL;
-		g_object_get (m_gst_playbin, "source", &source, NULL);
+		g_object_get (G_OBJECT (m_gst_playbin), "source", &source, NULL);
 		if (!source)
 		{
 			eDebugNoNewLineStart("[eServiceMP3] trickSeek - cannot get source");
@@ -1217,68 +1219,54 @@ RESULT eServiceMP3::trickSeek(gdouble ratio)
 		*/
 		if (!strcmp(name, "filesrc") || !strcmp(name, "souphttpsrc"))
 		{
-			/* previous state was already ok if we come here just give all elements time to unpause */
-			m_to_paused = false;
-			gst_element_set_state(m_gst_playbin, GST_STATE_PLAYING);
-			ret = gst_element_get_state(m_gst_playbin, &state, &pending, 2 * GST_SECOND);
-			m_seeking_or_paused = false;
-			m_last_seek_count = 0;
-			eDebug("[eServiceMP3] unpause state:%s pending:%s ret:%s",
+			GstStateChangeReturn ret;
+			/* make sure that last state change was successfull */
+			ret = gst_element_get_state(m_gst_playbin, &state, &pending, 0);
+			if (ret == GST_STATE_CHANGE_SUCCESS)
+			{
+				gst_element_set_state(m_gst_playbin, GST_STATE_PLAYING);
+				ret = gst_element_get_state(m_gst_playbin, &state, &pending, 0);
+				if (ret == GST_STATE_CHANGE_SUCCESS)
+					return 0;
+			}
+			eDebugNoNewLineStart("[eServiceMP3] trickSeek - invalid state, state:%s pending:%s ret:%s",
 				gst_element_state_get_name(state),
 				gst_element_state_get_name(pending),
 				gst_element_state_change_return_get_name(ret));
-			return 0;
 		}
 		else
 		{
 			eDebugNoNewLineStart("[eServiceMP3] trickSeek - source '%s' is not supported", name);
 		}
 seek_unpause:
-		eDebug(", doing seeking unpause\n");
+		eDebugNoNewLine(", doing seeking unpause\n");
 	}
 
 	m_currentTrickRatio = ratio;
 
 	bool validposition = false;
 	gint64 pos = 0;
-	if (m_last_seek_pos > 0)
-	{
-		validposition = true;
-		pos = m_last_seek_pos * 11111LL;
-	}
-	else if (getPlayPosition(pts) >= 0)
+	pts_t pts;
+	if (getPlayPosition(pts) >= 0)
 	{
 		validposition = true;
 		pos = pts * 11111LL;
 	}
 
-	ret = gst_element_get_state(m_gst_playbin, &state, &pending, 2 * GST_SECOND);
+	gst_element_get_state(m_gst_playbin, &state, &pending, 1 * GST_SECOND);
 	if (state != GST_STATE_PLAYING)
-	{
-		eDebug("[eServiceMP3] set unpause or change playrate when gst was state %s pending %s change return %s",
-				gst_element_state_get_name(state),
-				gst_element_state_get_name(pending),
-				gst_element_state_change_return_get_name(ret));
 		gst_element_set_state(m_gst_playbin, GST_STATE_PLAYING);
-		m_seeking_or_paused = false;
-		m_last_seek_count = 0;
-		m_to_paused = false;
-	}
 
 	if (validposition)
 	{
 		if (ratio >= 0.0)
 		{
-			gst_element_seek(m_gst_playbin, ratio, GST_FORMAT_TIME,
-				(GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_TRICKMODE | GST_SEEK_FLAG_TRICKMODE_NO_AUDIO),
-				GST_SEEK_TYPE_SET, pos, GST_SEEK_TYPE_SET, -1);
+			gst_element_seek(m_gst_playbin, ratio, GST_FORMAT_TIME, (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT | GST_SEEK_FLAG_SKIP), GST_SEEK_TYPE_SET, pos, GST_SEEK_TYPE_SET, -1);
 		}
 		else
 		{
 			/* note that most elements will not support negative speed */
-			gst_element_seek(m_gst_playbin, ratio, GST_FORMAT_TIME,
-				(GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_TRICKMODE | GST_SEEK_FLAG_TRICKMODE_NO_AUDIO),
-				GST_SEEK_TYPE_SET, 0, GST_SEEK_TYPE_SET, pos);
+			gst_element_seek(m_gst_playbin, ratio, GST_FORMAT_TIME, (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_SKIP), GST_SEEK_TYPE_SET, 0, GST_SEEK_TYPE_SET, pos);
 		}
 	}
 
@@ -1293,27 +1281,20 @@ RESULT eServiceMP3::seekRelative(int direction, pts_t to)
 	if (!m_gst_playbin)
 		return -1;
 
-	//eDebug("[eServiceMP3]  seekRelative direction %d, pts_t to %" G_GINT64_FORMAT, direction, (gint64)to);
-	pts_t ppos = 0;
-	//m_seeking_or_paused = true;
-	if (direction > 0)
-	{
-		if (getPlayPosition(ppos) < 0)
-			return -1;
-		ppos += to;
-		m_seeking_or_paused = true;
-		return seekTo(ppos);
-	}
-	else
-	{
-		if (getPlayPosition(ppos) < 0)
-			return -1;
-		ppos -= to;
-		if (ppos < 0)
-			ppos = 0;
-		m_seeking_or_paused = true;
-		return seekTo(ppos);
-	}
+	pts_t ppos;
+	if (getPlayPosition(ppos) < 0) return -1;
+	ppos += to * direction;
+
+	if (ppos < 0)
+		ppos = 0;
+
+	int res = seekTo(ppos);
+
+	// Do double seek to same position so to overcome problem with seeking backward and passthrough on for some boxes
+	if (res > -1)
+		seekTo(ppos);
+
+	return res;
 }
 
 gint eServiceMP3::match_sinktype(const GValue *velement, const gchar *type)
@@ -1322,202 +1303,53 @@ gint eServiceMP3::match_sinktype(const GValue *velement, const gchar *type)
 	return strcmp(g_type_name(G_OBJECT_TYPE(element)), type);
 }
 
-#if HAVE_AMLOGIC
-GstElement *getVideoDecElement(GstElement *m_gst_playbin, int i)
-{
-	GstPad *pad = NULL;
-	GstPad *dec_pad = NULL;
-	GstElement *e = NULL;
-
-	g_signal_emit_by_name(m_gst_playbin, "get-video-pad", i, &pad);
-	if (pad) {
-		dec_pad = gst_pad_get_peer(pad);
-		while (dec_pad && GST_IS_GHOST_PAD(dec_pad)) {
-			gst_object_unref(dec_pad);
-			dec_pad = gst_ghost_pad_get_target(GST_GHOST_PAD(dec_pad));
-		}
-		if (dec_pad) {
-			e = gst_pad_get_parent_element(dec_pad);
-			gst_object_unref(dec_pad);
-		}
-		gst_object_unref(pad);
-	}
-
-	if (!e)
-		eDebug("no VideoDecElement");
-
-	return e;
-}
-GstElement * getAudioDecElement(GstElement *m_gst_playbin, int i)
-{
-	GstPad *pad = NULL;
-	GstPad *dec_pad = NULL;
-	GstElement *e = NULL;
-
-	g_signal_emit_by_name(m_gst_playbin, "get-audio-pad", i, &pad);
-	if (pad) {
-		dec_pad = gst_pad_get_peer(pad);
-		while (dec_pad && GST_IS_GHOST_PAD(dec_pad)) {
-			gst_object_unref(dec_pad);
-			dec_pad = gst_ghost_pad_get_target(GST_GHOST_PAD(dec_pad));
-		}
-		if (dec_pad) {
-			e = gst_pad_get_parent_element(dec_pad);
-			gst_object_unref(dec_pad);
-		}
-		gst_object_unref(pad);
-	}
-
-	if (!e)
-		eDebug("no audioDecElement");
-
-	return e;
-}
-void eServiceMP3::AmlSwitchAudio(int index)
-{
-	gint i, n_audio = 0;
-	gint32 videonum = 0;
-	GstElement * adec = NULL, *vdec = NULL;
-
-	g_object_get (m_gst_playbin, "n-audio", &n_audio, NULL);
-	for (i = 0; i < n_audio; i++) {
-		adec = getAudioDecElement(m_gst_playbin, i);
-		if (adec) {
-			g_object_set(G_OBJECT(adec), "pass-through", TRUE, NULL);
-			gst_object_unref(adec);
-		}
-	}
-	adec = getAudioDecElement(m_gst_playbin, index);
-	if (adec) {
-		g_object_set(G_OBJECT(adec), "pass-through", FALSE, NULL);
-		gst_object_unref(adec);
-	}
-	g_object_get(m_gst_playbin, "current-video", &videonum, NULL);
-	vdec = getVideoDecElement(m_gst_playbin, videonum);
-	if(vdec)
-		g_object_set(G_OBJECT(vdec), "pass-through", TRUE, NULL);
-}
-unsigned int eServiceMP3::get_pts_pcrscr(void)
-{
-	int handle;
-	int size;
-	char s[16];
-	unsigned int value = 0;
-
-	handle = open("/sys/class/tsync/pts_pcrscr", O_RDONLY);
-	if (handle < 0) {
-         return value;
-	}
-	size = read(handle, s, sizeof(s));
-	if (size > 0) {
-		value = strtoul(s, NULL, 16);
-	}
-	close(handle);
-	return value;
-}
-#endif
 RESULT eServiceMP3::getPlayPosition(pts_t &pts)
 {
-	gint64 pos = 0;
+	gint64 pos;
+	pts = 0;
 
 	if (!m_gst_playbin || m_state != stRunning)
 		return -1;
-	// allow only one ioctl call per second
-	// in case of seek procedure , the position
-	// is updated by the seektoImpl function.
-	if(m_last_seek_count <= 0)
+
+	bool got_decoder_time = false;
+	if ((audioSink || videoSink) && !m_paused)
 	{
-		//eDebug("[eServiceMP3] ** START USE LAST SEEK TIMER");
-		if (m_last_seek_count == -10)
-		{
-			eDebug("[eServiceMP3] ** START USE LAST SEEK TIMER");
-			m_play_position_timer->start(50, false);
-			m_last_seek_count = 0;
-		}
-		else
-		{
-			if (m_paused)
-			{
-				pts = m_last_seek_pos;
-				m_last_seek_count = 0;
-				return 0;
-			}
-			else
-				m_last_seek_count = 1;
-		}
-	}
-	else
-	{
-		if (m_paused || m_seeking_or_paused)
-		{
-			m_last_seek_count = 0;
-			pts = m_last_seek_pos;
-		}
-		else
-		{
-			if (m_last_seek_count >= 1)
-				pts = m_last_seek_pos + ((m_last_seek_count - 1) * 4500);
-			else
-				pts = m_last_seek_pos;
-		}
-		return 0;
-	}
-// todo :Check if amlogic stb's are always using gstreamer < 1
-// if not this procedure needs to be altered.
-#if HAVE_AMLOGIC
-	if ( (pos = get_pts_pcrscr()) > 0)
-		pos *= 11111LL;
-#else
-	if ((dvb_audiosink || dvb_videosink) && !m_paused && !m_seeking_or_paused && !m_sourceinfo.is_hls)
-	{
-		if (m_sourceinfo.is_audio)
-		{
-			g_signal_emit_by_name(dvb_audiosink, "get-decoder-time", &pos);
-			if(!GST_CLOCK_TIME_IS_VALID(pos))
-				return -1;
-		}
-		else
-		{
-			/* most stb's work better when pts is taken by audio by some video must be taken cause audio is 0 or invalid */
+		if (m_sourceinfo.is_audio && videoSink) {
+			g_signal_emit_by_name(audioSink, "get-decoder-time", &pos);
+			if (GST_CLOCK_TIME_IS_VALID(pos))
+				got_decoder_time = true;
+		} else if (!m_sourceinfo.is_audio) {
+			/* most stb's work better when pts is taken by audio but some video must be taken cause
+			 * audio is 0 or invalid */
 			/* avoid taking the audio play position if audio sink is in state NULL */
-			if(!m_audiosink_not_running)
-			{
-				g_signal_emit_by_name(dvb_audiosink, "get-decoder-time", &pos);
-				if (!GST_CLOCK_TIME_IS_VALID(pos) || 0)
-				 	g_signal_emit_by_name(dvb_videosink, "get-decoder-time", &pos);
-				if(!GST_CLOCK_TIME_IS_VALID(pos))
-					return -1;
-			}
-			else
-			{
-				g_signal_emit_by_name(dvb_videosink, "get-decoder-time", &pos);
-				if(!GST_CLOCK_TIME_IS_VALID(pos))
-					return -1;
+			if (audioSink) {
+				g_signal_emit_by_name(audioSink, "get-decoder-time", &pos);
+				if (!GST_CLOCK_TIME_IS_VALID(pos) && videoSink)
+					g_signal_emit_by_name(videoSink, "get-decoder-time", &pos);
+				if (GST_CLOCK_TIME_IS_VALID(pos))
+					got_decoder_time = true;
+			} else if (videoSink) {
+				g_signal_emit_by_name(videoSink, "get-decoder-time", &pos);
+				if (GST_CLOCK_TIME_IS_VALID(pos))
+				got_decoder_time = true;
 			}
 		}
 	}
-#endif
-	else
-	{
+	
+	if (!got_decoder_time) {
+		/* Fallback: query playbin position directly. This is needed when dvb sinks
+		* exist but get-decoder-time returns invalid values (e.g. MP4 playback on
+		* some chipsets like HiSilicon), or when no dvb sinks are available at all. */
 		GstFormat fmt = GST_FORMAT_TIME;
 		if (!gst_element_query_position(m_gst_playbin, fmt, &pos))
 		{
-			//eDebug("[eServiceMP3] gst_element_query_position failed in getPlayPosition");
-			if (m_last_seek_pos > 0)
-			{
-				pts = m_last_seek_pos;
-				m_last_seek_count = 0;
-				return 0;
-			}
-			else
-				return -1;
+			eDebug("[eServiceMP3] gst_element_query_position failed in getPlayPosition");
+			return -1;
 		}
 	}
 
 	/* pos is in nanoseconds. we have 90 000 pts per second. */
-	m_last_seek_pos = pos / 11111LL;
-	pts = m_last_seek_pos;
-	//eDebug("[eServiceMP3] current play pts = %" G_GINT64_FORMAT, pts);
+	pts = pos / 11111LL;
 	return 0;
 }
 
@@ -1535,6 +1367,91 @@ RESULT eServiceMP3::isCurrentlySeekable()
 		return 0;
 
 	return ret;
+}
+
+static int caps_hdr_value(GstCaps *caps)
+{
+	/* -1 = no colorimetry field, 0 = SDR, 1 = HDR10, 2 = HLG */
+	if (!caps) return -1;
+	int res = -1;
+	guint n = gst_caps_get_size(caps);
+	for (guint i = 0; i < n; i++)
+	{
+		GstStructure *str = gst_caps_get_structure(caps, i);
+		if (!str) continue;
+		const gchar *col = gst_structure_get_string(str, "colorimetry");
+		if (col)
+		{
+			if (res < 0) res = 0;
+			if (g_strrstr(col, "bt2100-pq") || g_strrstr(col, "smpte2084")) return 1;
+			if (g_strrstr(col, "bt2100-hlg") || g_strrstr(col, "arib-std-b67")) return 2;
+		}
+		if (gst_structure_has_field(str, "mastering-display-info") ||
+		    gst_structure_has_field(str, "content-light-level"))
+			if (res < 1) res = 1;
+	}
+	return res;
+}
+
+void eServiceMP3::updateHDRFromVideoPad()
+{
+	if (!m_gst_playbin)
+		return;
+
+	int hdr = -1;
+
+	/* primary: playbin video pad (pre-sink, carries parsed caps with native video) */
+	GstPad *pad = 0;
+	g_signal_emit_by_name(m_gst_playbin, "get-video-pad", 0, &pad);
+	if (pad)
+	{
+		GstCaps *caps = gst_pad_get_current_caps(pad);
+		if (caps) { hdr = caps_hdr_value(caps); gst_caps_unref(caps); }
+		gst_object_unref(pad);
+	}
+
+	/* fallback: search pipeline for a src pad exposing colorimetry */
+	if (hdr < 0)
+	{
+		GstIterator *it = gst_bin_iterate_recurse(GST_BIN(m_gst_playbin));
+		GValue item = G_VALUE_INIT;
+		bool done = false;
+		while (!done)
+		{
+			switch (gst_iterator_next(it, &item))
+			{
+				case GST_ITERATOR_OK:
+				{
+					GstElement *el = GST_ELEMENT(g_value_get_object(&item));
+					if (el)
+					{
+						GstPad *sp = gst_element_get_static_pad(el, "src");
+						if (sp)
+						{
+							GstCaps *c = gst_pad_get_current_caps(sp);
+							if (c) { int v = caps_hdr_value(c); gst_caps_unref(c);
+								if (v >= 0) { hdr = v; if (v > 0) done = true; }
+							}
+							gst_object_unref(sp);
+						}
+					}
+					g_value_reset(&item);
+					break;
+				}
+				case GST_ITERATOR_RESYNC: gst_iterator_resync(it); break;
+				default: done = true; break;
+			}
+		}
+		g_value_unset(&item);
+		gst_iterator_free(it);
+	}
+
+	int newType = (hdr > 0) ? hdr : 0;
+	if (newType != m_hdr_type)
+	{
+		m_hdr_type = newType;
+		m_event((iPlayableService*)this, evUpdatedInfo);
+	}
 }
 
 RESULT eServiceMP3::info(ePtr<iServiceInformation>&i)
@@ -1555,6 +1472,9 @@ RESULT eServiceMP3::getName(std::string &name)
 	}
 	else
 		name = title;
+
+	m_prov = m_ref.prov;
+
 	return 0;
 }
 
@@ -1578,6 +1498,7 @@ int eServiceMP3::getInfo(int w)
 	case sFrameRate: return m_framerate;
 	case sProgressive: return m_progressive;
 	case sGamma: return m_gamma;
+	case sHDRType: return m_hdr_type;
 	case sAspect: return m_aspect;
 	case sTagTitle:
 	case sTagArtist:
@@ -1656,9 +1577,9 @@ int eServiceMP3::getInfo(int w)
 	case sBuffer: return m_bufferInfo.bufferPercent;
 	case sVideoType:
 	{
-		if (!dvb_videosink) return -1;
+		if (!videoSink) return -1;
 		guint64 v = -1;
-		g_signal_emit_by_name(dvb_videosink, "get-video-codec", &v);
+		g_signal_emit_by_name(videoSink, "get-video-codec", &v);
 		return (int) v;
 		break;
 	}
@@ -1679,19 +1600,38 @@ int eServiceMP3::getInfo(int w)
 
 std::string eServiceMP3::getInfoString(int w)
 {
-	if ( m_sourceinfo.is_streaming )
+	switch (w)
 	{
-		switch (w)
-		{
-		case sProvider:
-			return "IPTV";
-		case sServiceref:
-		{
-			return m_ref.toString();
+	case sProvider:
+	{
+		if (m_sourceinfo.is_streaming) {
+			if (m_prov.empty()) {
+				return "IPTV";
+			} else {
+				return m_prov;
+			}
 		}
-		default:
-			break;
-		}
+		return "FILE";
+	}
+	case sServiceref:
+		return m_ref.toString();
+	default:
+		break;
+	}
+
+	if (w == sVideoInfo)
+	{
+		char buff[100];
+		snprintf(buff, sizeof(buff), "%d|%d|%d|%d|%d|%d",
+				m_width,
+				m_height,
+				m_framerate,
+				m_progressive,
+				m_aspect,
+				m_gamma
+				);
+		std::string videoInfo = buff;
+		return videoInfo;
 	}
 
 	if ( !m_stream_tags && w < sUser && w > 26 )
@@ -1723,7 +1663,7 @@ std::string eServiceMP3::getInfoString(int w)
 		if (gst_tag_list_get_date(m_stream_tags, GST_TAG_DATE, &date))
 		{
 			gchar res[5];
-			snprintf(res, sizeof(res), "%04d", g_date_get_year(date));
+			snprintf(res, sizeof(res), "%06d", g_date_get_year(date));
 			g_date_free(date);
 			return (std::string)res;
 		}
@@ -1732,7 +1672,7 @@ std::string eServiceMP3::getInfoString(int w)
 			if (gst_date_time_has_year(date_time))
 			{
 				gchar res[5];
-				snprintf(res, sizeof(res), "%04d", gst_date_time_get_year(date_time));
+				snprintf(res, sizeof(res), "%06d", gst_date_time_get_year(date_time));
 				gst_date_time_unref(date_time);
 				return (std::string)res;
 			}
@@ -1924,17 +1864,22 @@ int eServiceMP3::getNumberOfTracks()
 int eServiceMP3::getCurrentTrack()
 {
 	if (m_currentAudioStream == -1)
-		g_object_get (m_gst_playbin, "current-audio", &m_currentAudioStream, NULL);
+		g_object_get (G_OBJECT (m_gst_playbin), "current-audio", &m_currentAudioStream, NULL);
 	return m_currentAudioStream;
 }
 
 RESULT eServiceMP3::selectTrack(unsigned int i)
 {
-	m_currentAudioStream = getCurrentTrack();
-	if(m_currentAudioStream == (int)i)
-		return m_currentAudioStream;
-	eDebug("[eServiceMP3 selectTrack %d", i);
+	m_clear_buffers = true;
+	int result = selectAudioStream(i);
+	return result;
+}
 
+void eServiceMP3::clearBuffers(bool force)
+{
+	if ((!m_initial_start || !m_clear_buffers) && !force) return;
+
+	eDebug ("[eServiceMP3] Clear Buffers!");
 	bool validposition = false;
 	pts_t ppos = 0;
 	if (getPlayPosition(ppos) >= 0)
@@ -1946,25 +1891,67 @@ RESULT eServiceMP3::selectTrack(unsigned int i)
 	}
 	if (validposition)
 	{
-		//flush
-		seekTo(ppos);
+		/* flush */
+		int res = seekTo(ppos);
+		if (res == -1)
+		{
+			m_clear_buffers = false;
+			m_send_ev_start = false;
+			stop();
+			m_state = stIdle;
+			start();
+		}
 	}
-	return selectAudioStream(i);
 }
 
-int eServiceMP3::selectAudioStream(int i)
+int eServiceMP3::selectAudioStream(int i, bool skipAudioFix)
 {
-	int current_audio;
-	g_object_set (m_gst_playbin, "current-audio", i, NULL);
-#if HAVE_AMLOGIC
-	if (m_currentAudioStream != i)
-		AmlSwitchAudio(i);
-#endif
-	g_object_get (m_gst_playbin, "current-audio", &current_audio, NULL);
+	int current_audio, current_audio_orig;
+	g_object_get (G_OBJECT (m_gst_playbin), "current-audio", &current_audio_orig, NULL);
+	g_object_set (G_OBJECT (m_gst_playbin), "current-audio", i, NULL);
+	g_object_get (G_OBJECT (m_gst_playbin), "current-audio", &current_audio, NULL);
 	if ( current_audio == i )
 	{
-		eDebug ("[eServiceMP3] switched to audio stream %d", current_audio);
-		m_currentAudioStream = i;
+		if (!skipAudioFix)
+		{
+			eDebug ("[eServiceMP3] switched to audio stream %i", current_audio);
+			m_currentAudioStream = i;
+#ifdef PASSTHROUGH_FIX
+			GstPad* pad = 0;
+			g_signal_emit_by_name (m_gst_playbin, "get-audio-pad", i, &pad);
+			GstCaps* caps = gst_pad_get_current_caps(pad);
+			gst_object_unref(pad);
+			if (caps) {
+				GstStructure* str = gst_caps_get_structure(caps, 0);
+				const gchar *g_type = gst_structure_get_name(str);
+				audiotype_t apidtype = gstCheckAudioPad(str);
+				gst_caps_unref(caps);
+				if (apidtype == atAC3 || apidtype == atEAC3 || apidtype == atAAC || apidtype == atUnknown || apidtype == atPCM) {
+					std::string pass = CFile::read("/proc/stb/audio/ac3");
+					if (replace_all(replace_all(pass, "\r", ""), "\n", "") == "passthrough")
+					{
+						if (m_clear_buffers)
+						{
+							m_passthrough_fix_timer->stop();
+							m_passthrough_fix_timer->start(apidtype == atEAC3 && i > 0 && current_audio_orig > -1 ? 2000 : 100, true);
+						}
+					}
+					else
+					{
+						clearBuffers();
+					}
+				}
+				else
+				{
+					clearBuffers();
+				}
+
+			}
+#else
+			clearBuffers();
+#endif
+			setCacheEntry(true, i);
+		}
 		return 0;
 	}
 	return -1;
@@ -2013,11 +2000,13 @@ subtype_t getSubtitleType(GstPad* pad, gchar *g_codec=NULL)
 		if (str)
 		{
 			const gchar *g_type = gst_structure_get_name(str);
-			// eDebug("[eServiceMP3] getSubtitleType::subtitle probe caps type=%s", g_type ? g_type : "(null)");
+			eDebug("[eServiceMP3] getSubtitleType::subtitle probe caps type=%s", g_type ? g_type : "(null)");
 			if (g_type)
 			{
 				if ( !strcmp(g_type, "subpicture/x-dvd") )
 					type = stVOB;
+				else if ( !strcmp(g_type, "subpicture/x-dvb") )
+					type = stDVB;
 				else if ( !strcmp(g_type, "text/x-pango-markup") )
 					type = stSRT;
 				else if ( !strcmp(g_type, "text/plain") || !strcmp(g_type, "text/x-plain") || !strcmp(g_type, "text/x-raw") )
@@ -2031,7 +2020,7 @@ subtype_t getSubtitleType(GstPad* pad, gchar *g_codec=NULL)
 	}
 	else if ( g_codec )
 	{
-		// eDebug("[eServiceMP3] getSubtitleType::subtitle probe codec tag=%s", g_codec);
+		eDebug("[eServiceMP3] getSubtitleType::subtitle probe codec tag=%s", g_codec);
 		if ( !strcmp(g_codec, "VOB") )
 			type = stVOB;
 		else if ( !strcmp(g_codec, "SubStation Alpha") || !strcmp(g_codec, "SSA") )
@@ -2057,69 +2046,59 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 		return;
 	gchar *sourceName;
 	GstObject *source;
+	GstElement *subsink;
 	source = GST_MESSAGE_SRC(msg);
 	if (!GST_IS_OBJECT(source))
 		return;
 	sourceName = gst_object_get_name(source);
-	GstState state, pending, old_state, new_state;
-	GstStateChangeReturn ret;
-	GstStateChange transition;
 #if 0
-	gchar *string = NULL;
+	gchar *string;
 	if (gst_message_get_structure(msg))
 		string = gst_structure_to_string(gst_message_get_structure(msg));
 	else
 		string = g_strdup(GST_MESSAGE_TYPE_NAME(msg));
-	if (string)
-	{
-		eDebug("[eServiceMP3] eTsRemoteSource::gst_message from %s: %s", sourceName, string);
-		g_free(string);
-	}
+	eDebug("[eServiceMP3] eTsRemoteSource::gst_message from %s: %s", sourceName, string);
+	g_free(string);
 #endif
 	switch (GST_MESSAGE_TYPE (msg))
 	{
 		case GST_MESSAGE_EOS:
-			eDebug("[eServiceMP3] ** EOS RECEIVED **");
 			m_event((iPlayableService*)this, evEOF);
 			break;
 		case GST_MESSAGE_STATE_CHANGED:
 		{
-
 			if(GST_MESSAGE_SRC(msg) != GST_OBJECT(m_gst_playbin))
 				break;
 
+			GstState old_state, new_state;
 			gst_message_parse_state_changed(msg, &old_state, &new_state, NULL);
 
 			if(old_state == new_state)
 				break;
-			eDebug("[eServiceMP3] ****STATE TRANSITION %s -> %s ****", gst_element_state_get_name(old_state), gst_element_state_get_name(new_state));
 
-			transition = (GstStateChange)GST_STATE_TRANSITION(old_state, new_state);
+			eDebug("[eServiceMP3] state transition %s -> %s", gst_element_state_get_name(old_state), gst_element_state_get_name(new_state));
+
+			GstStateChange transition = (GstStateChange)GST_STATE_TRANSITION(old_state, new_state);
 
 			switch(transition)
 			{
-				case GST_STATE_CHANGE_NULL_TO_READY:
-				{
-					m_first_paused = true;
-					m_event(this, evStart);
-					if(!m_is_live)
-						gst_element_set_state (m_gst_playbin, GST_STATE_PAUSED);
-					ret = gst_element_get_state(m_gst_playbin, &state, &pending, 5LL * GST_SECOND);
-					eDebug("[eServiceMP3] PLAYBIN WITH BLOCK READY TO PAUSED state:%s pending:%s ret:%s",
-						gst_element_state_get_name(state),
-						gst_element_state_get_name(pending),
-						gst_element_state_change_return_get_name(ret));
-					if (ret == GST_STATE_CHANGE_NO_PREROLL)
-					{
-						gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
-						m_is_live = true;
-					}
-				}	break;
 				case GST_STATE_CHANGE_READY_TO_PAUSED:
 				{
 					m_state = stRunning;
-					if (dvb_subsink)
+					m_event(this, evGstreamerStart);
+					if (m_send_ev_start)
+						m_event(this, evStart);
+					GValue result = { 0, };
+					GstIterator *children;
+					subsink = gst_bin_get_by_name(GST_BIN(m_gst_playbin), "subtitle_sink");
+					if (subsink)
 					{
+						/*
+						 * FIX: Seems that subtitle sink have a delay of receiving subtitles buffer.
+						 * So we move ahead the PTS of the subtitle sink by 2 seconds.
+						 * Then we do aditional sync of subtitles if they arrive ahead of PTS
+						 */
+						g_object_set (G_OBJECT (subsink), "ts-offset", -2LL * GST_SECOND, NULL);
 #ifdef GSTREAMER_SUBTITLE_SYNC_MODE_BUG
 						/*
 						 * HACK: disable sync mode for now, gstreamer suffers from a bug causing sparse streams to loose sync, after pause/resume / skip
@@ -2131,9 +2110,8 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 						 * And not just once, but after each pause/resume / skip.
 						 * So as soon as gstreamer has been fixed to keep sync in sparse streams, sync needs to be re-enabled.
 						 */
-						g_object_set (dvb_subsink, "sync", FALSE, NULL);
+						g_object_set (G_OBJECT (subsink), "sync", FALSE, NULL);
 #endif
-
 #if 0
 						/* we should not use ts-offset to sync with the decoder time, we have to do our own decoder timekeeping */
 						g_object_set (G_OBJECT (subsink), "ts-offset", -2LL * GST_SECOND, NULL);
@@ -2142,32 +2120,47 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 						/* avoid prerolling (it might not be a good idea to preroll a sparse stream) */
 						g_object_set (G_OBJECT (subsink), "async", TRUE, NULL);
 #endif
-						// eDebug("[eServiceMP3] subsink properties set!");
+						eDebug("[eServiceMP3] subsink properties set!");
+						gst_object_unref(subsink);
+					}
+					if (audioSink)
+					{
+						gst_object_unref(GST_OBJECT(audioSink));
+						audioSink = NULL;
+					}
+					if (videoSink)
+					{
+						gst_object_unref(GST_OBJECT(videoSink));
+						videoSink = NULL;
+					}
+					children = gst_bin_iterate_recurse(GST_BIN(m_gst_playbin));
+					if (gst_iterator_find_custom(children, (GCompareFunc)match_sinktype, &result, (gpointer)"GstDVBAudioSink"))
+					{
+						audioSink = GST_ELEMENT_CAST(g_value_dup_object(&result));
+						g_value_unset(&result);
+					}
+					gst_iterator_free(children);
+					children = gst_bin_iterate_recurse(GST_BIN(m_gst_playbin));
+					if (gst_iterator_find_custom(children, (GCompareFunc)match_sinktype, &result, (gpointer)"GstDVBVideoSink"))
+					{
+						videoSink = GST_ELEMENT_CAST(g_value_dup_object(&result));
+						g_value_unset(&result);
+					}
+					gst_iterator_free(children);
+
+					/* if we are in preroll already do not check again the state */
+					if (!m_is_live)
+					{
+						m_is_live = (gst_element_get_state(m_gst_playbin, NULL, NULL, 0LL) == GST_STATE_CHANGE_NO_PREROLL);
 					}
 
 					setAC3Delay(ac3_delay);
 					setPCMDelay(pcm_delay);
-					if(!m_sourceinfo.is_streaming && !m_cuesheet_loaded) /* cuesheet CVR */
+					if(!m_cuesheet_loaded) /* cuesheet CVR */
 						loadCuesheet();
-					/* avoid position taking on audiosink when audiosink is not running */
-					ret = gst_element_get_state(dvb_audiosink, &state, &pending, 3 * GST_SECOND);
-					if (state == GST_STATE_NULL)
-						m_audiosink_not_running = true;
-					if(!m_is_live)
-						gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
-					/* tempo debug */
-					/* wait on async state change complete for max 5 seconds */
-					ret = gst_element_get_state(m_gst_playbin, &state, &pending, 3 * GST_SECOND);
-					eDebug("[eServiceMP3] PLAYBIN WITH BLOCK PLAYSTART state:%s pending:%s ret:%s",
-						gst_element_state_get_name(state),
-						gst_element_state_get_name(pending),
-						gst_element_state_change_return_get_name(ret));
-					if (!m_is_live && ret == GST_STATE_CHANGE_NO_PREROLL)
-						m_is_live = true;
-					m_event((iPlayableService*)this, evGstreamerPlayStarted);
 					updateEpgCacheNowNext();
 
-					if (!dvb_videosink || m_ref.getData(0) == 2) // show radio pic
+					if (!videoSink || m_ref.getData(0) == 2) // show radio pic
 					{
 						bool showRadioBackground = eConfigManager::getConfigBoolValue("config.misc.showradiopic", true);
 						std::string radio_pic = eConfigManager::getConfigValue(showRadioBackground ? "config.misc.radiopic" : "config.misc.blackradiopic");
@@ -2179,21 +2172,72 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 				case GST_STATE_CHANGE_PAUSED_TO_PLAYING:
 				{
 					m_paused = false;
-					if (!m_first_paused)
-						m_event((iPlayableService*)this, evGstreamerPlayStarted);
-					m_first_paused = false;
+					if (m_currentAudioStream < 0)
+					{
+						unsigned int autoaudio = 0;
+						int autoaudio_level = 5;
+						std::string configvalue;
+						std::vector<std::string> autoaudio_languages;
+						configvalue = eConfigManager::getConfigValue("config.autolanguage.audio_autoselect1");
+						if (configvalue != "" && configvalue != "None")
+							autoaudio_languages.push_back(configvalue);
+						configvalue = eConfigManager::getConfigValue("config.autolanguage.audio_autoselect2");
+						if (configvalue != "" && configvalue != "None")
+							autoaudio_languages.push_back(configvalue);
+						configvalue = eConfigManager::getConfigValue("config.autolanguage.audio_autoselect3");
+						if (configvalue != "" && configvalue != "None")
+							autoaudio_languages.push_back(configvalue);
+						configvalue = eConfigManager::getConfigValue("config.autolanguage.audio_autoselect4");
+						if (configvalue != "" && configvalue != "None")
+							autoaudio_languages.push_back(configvalue);
+						for (unsigned int i = 0; i < m_audioStreams.size(); i++)
+						{
+							if (!m_audioStreams[i].language_code.empty())
+							{
+								int x = 1;
+								for (std::vector<std::string>::iterator it = autoaudio_languages.begin(); x < autoaudio_level && it != autoaudio_languages.end(); x++, it++)
+								{
+									if ((*it).find(m_audioStreams[i].language_code) != std::string::npos)
+									{
+										autoaudio = i;
+										autoaudio_level = x;
+										break;
+									}
+								}
+							}
+						}
+
+						if (autoaudio)
+							selectAudioStream(autoaudio);
+					}
+					else
+					{
+						selectAudioStream(m_currentAudioStream);
+					}
+					m_clear_buffers = false;
+					if (!m_initial_start)
+					{
+						m_initial_start = true;
+					}
+					m_event((iPlayableService*)this, evGstreamerPlayStarted);
 				}	break;
 				case GST_STATE_CHANGE_PLAYING_TO_PAUSED:
 				{
 					m_paused = true;
 				}	break;
 				case GST_STATE_CHANGE_PAUSED_TO_READY:
-				case GST_STATE_CHANGE_READY_TO_NULL:
-				case GST_STATE_CHANGE_NULL_TO_NULL:
-				case GST_STATE_CHANGE_READY_TO_READY:
-				case GST_STATE_CHANGE_PAUSED_TO_PAUSED:
-				case GST_STATE_CHANGE_PLAYING_TO_PLAYING:
-					break;
+				{
+					if (audioSink)
+					{
+						gst_object_unref(GST_OBJECT(audioSink));
+						audioSink = NULL;
+					}
+					if (videoSink)
+					{
+						gst_object_unref(GST_OBJECT(videoSink));
+						videoSink = NULL;
+					}
+				}	break;
 			}
 			break;
 		}
@@ -2203,7 +2247,7 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 			GError *err;
 			gst_message_parse_error (msg, &err, &debug);
 			g_free (debug);
-			eWarning("Gstreamer error: %s (%i, %i) from %s", err->message, err->code, err->domain, sourceName );
+			eWarning("[eServiceMP3] Gstreamer error: %s (%i) from %s", err->message, err->code, sourceName );
 			if ( err->domain == GST_STREAM_ERROR )
 			{
 				if ( err->code == GST_STREAM_ERROR_CODEC_NOT_FOUND )
@@ -2235,14 +2279,16 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 			if(!strncmp(warn->message , "Internal data flow problem", 26) && !strncmp(sourceName, "subtitle_sink", 13))
 			{
 				eWarning("[eServiceMP3] Gstreamer warning : %s (%i) from %s" , warn->message, warn->code, sourceName);
-				if(dvb_subsink)
+				subsink = gst_bin_get_by_name(GST_BIN(m_gst_playbin), "subtitle_sink");
+				if(subsink)
 				{
-					if (!gst_element_seek (dvb_subsink, m_currentTrickRatio, GST_FORMAT_TIME, (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_ACCURATE),
-						GST_SEEK_TYPE_SET, (gint64)(m_last_seek_pos * 11111LL),
+					if (!gst_element_seek (subsink, m_currentTrickRatio, GST_FORMAT_TIME, (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT),
+						GST_SEEK_TYPE_SET, m_last_seek_pos,
 						GST_SEEK_TYPE_NONE, GST_CLOCK_TIME_NONE))
 					{
 						eDebug("[eServiceMP3] seekToImpl subsink failed");
 					}
+					gst_object_unref(subsink);
 				}
 			}
 			g_free(debug_warn);
@@ -2305,20 +2351,19 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 						gst_buffer_unmap(buf_image, &map);
 						close(fd);
 						m_coverart = true;
-						m_event((iPlayableService*)this, evUser+13);
+						m_event((iPlayableService*)this, evUpdateIDv3Cover);
 						eDebug("[eServiceMP3] /tmp/.id3coverart %d bytes written ", ret);
 					}
 				}
 			}
 			gst_tag_list_free(tags);
-			m_event((iPlayableService*)this, evUpdatedInfo);
+			m_event((iPlayableService*)this, evUpdateTags);
 			break;
 		}
 		/* TOC entry intercept used for chapter support CVR */
 		case GST_MESSAGE_TOC:
 		{
-			if(!m_sourceinfo.is_audio && !m_sourceinfo.is_streaming)
-				HandleTocEntry(msg);
+			HandleTocEntry(msg);
 			break;
 		}
 		case GST_MESSAGE_ASYNC_DONE:
@@ -2326,124 +2371,126 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 			if(GST_MESSAGE_SRC(msg) != GST_OBJECT(m_gst_playbin))
 				break;
 
-			gint i, n_video = 0, n_audio = 0, n_text = 0;
-			//bool codec_tofix = false;
-
-			g_object_get (m_gst_playbin, "n-video", &n_video, NULL);
-			g_object_get (m_gst_playbin, "n-audio", &n_audio, NULL);
-			g_object_get (m_gst_playbin, "n-text", &n_text, NULL);
-
-			//eDebug("[eServiceMP3] async-done - %d video, %d audio, %d subtitle", n_video, n_audio, n_text);
-
-			if ( n_video + n_audio <= 0 )
-				stop();
-
-			m_audioStreams.clear();
-			m_subtitleStreams.clear();
-
-			for (i = 0; i < n_audio; i++)
+			if (m_send_ev_start)
 			{
-				audioStream audio;
-				gchar *g_codec, *g_lang;
-				GstTagList *tags = NULL;
-				GstPad* pad = 0;
-				g_signal_emit_by_name (m_gst_playbin, "get-audio-pad", i, &pad);
-				GstCaps* caps = gst_pad_get_current_caps(pad);
-				gst_object_unref(pad);
-				if (!caps)
-					continue;
-				GstStructure* str = gst_caps_get_structure(caps, 0);
-				const gchar *g_type = gst_structure_get_name(str);
-				//eDebug("[eServiceMP3] AUDIO STRUCT=%s", g_type);
-				audio.type = gstCheckAudioPad(str);
-				audio.language_code = "und";
-				audio.codec = g_type;
-				g_codec = NULL;
-				g_lang = NULL;
-				g_signal_emit_by_name (m_gst_playbin, "get-audio-tags", i, &tags);
-				if (tags && GST_IS_TAG_LIST(tags))
-				{
-					if (gst_tag_list_get_string(tags, GST_TAG_AUDIO_CODEC, &g_codec))
-					{
-						audio.codec = std::string(g_codec);
-						g_free(g_codec);
-					}
-					if (gst_tag_list_get_string(tags, GST_TAG_LANGUAGE_CODE, &g_lang))
-					{
-						audio.language_code = std::string(g_lang);
-						g_free(g_lang);
-					}
-					gst_tag_list_free(tags);
-				}
-				//eDebug("[eServiceMP3] audio stream=%i codec=%s language=%s", i, audio.codec.c_str(), audio.language_code.c_str());
-				//codec_tofix = (audio.codec.find("MPEG-1 Layer 3 (MP3)") == 0 || audio.codec.find("MPEG-2 AAC") == 0) && n_audio - n_video == 1;
-				m_audioStreams.push_back(audio);
-				gst_caps_unref(caps);
-			}
+				gint i, n_video = 0, n_audio = 0, n_text = 0;
 
-			for (i = 0; i < n_text; i++)
-			{
-				gchar *g_codec = NULL, *g_lang = NULL;
-				GstTagList *tags = NULL;
-				g_signal_emit_by_name (m_gst_playbin, "get-text-tags", i, &tags);
-				subtitleStream subs;
-				subs.language_code = "und";
-				if (tags && GST_IS_TAG_LIST(tags))
+				g_object_get (m_gst_playbin, "n-video", &n_video, NULL);
+				g_object_get (m_gst_playbin, "n-audio", &n_audio, NULL);
+				g_object_get (m_gst_playbin, "n-text", &n_text, NULL);
+
+
+				eDebug("[eServiceMP3] async-done - %d video, %d audio, %d subtitle", n_video, n_audio, n_text);
+
+				if ( n_video + n_audio <= 0 )
+					stop();
+
+				std::vector<audioStream> audioStreams_temp;
+				std::vector<subtitleStream> subtitleStreams_temp;
+
+				for (i = 0; i < n_audio; i++)
 				{
-					if (gst_tag_list_get_string(tags, GST_TAG_LANGUAGE_CODE, &g_lang))
+					audioStream audio = {};
+					gchar *g_codec, *g_lang;
+					GstTagList *tags = NULL;
+					GstPad* pad = 0;
+					g_signal_emit_by_name (m_gst_playbin, "get-audio-pad", i, &pad);
+					if(!pad)
+						continue;
+					GstCaps* caps = gst_pad_get_current_caps(pad);
+					gst_object_unref(pad);
+					if (!caps)
+						continue;
+					GstStructure* str = gst_caps_get_structure(caps, 0);
+					const gchar *g_type = gst_structure_get_name(str);
+					eDebug("[eServiceMP3] AUDIO STRUCT=%s", g_type);
+					audio.type = gstCheckAudioPad(str);
+					audio.language_code = "und";
+					audio.codec = g_type;
+					g_codec = NULL;
+					g_lang = NULL;
+					g_signal_emit_by_name (m_gst_playbin, "get-audio-tags", i, &tags);
+					if (tags && GST_IS_TAG_LIST(tags))
 					{
-						subs.language_code = g_lang;
-						g_free(g_lang);
+						if (gst_tag_list_get_string(tags, GST_TAG_AUDIO_CODEC, &g_codec))
+						{
+							audio.codec = std::string(g_codec);
+							g_free(g_codec);
+						}
+						if (gst_tag_list_get_string(tags, GST_TAG_LANGUAGE_CODE, &g_lang))
+						{
+							audio.language_code = std::string(g_lang);
+							g_free(g_lang);
+						}
+						gst_tag_list_free(tags);
 					}
-					gst_tag_list_get_string(tags, GST_TAG_SUBTITLE_CODEC, &g_codec);
-					gst_tag_list_free(tags);
+					eDebug("[eServiceMP3] audio stream=%i codec=%s language=%s", i, audio.codec.c_str(), audio.language_code.c_str());
+					audioStreams_temp.push_back(audio);
+					gst_caps_unref(caps);
 				}
 
-				//eDebug("[eServiceMP3] subtitle stream=%i language=%s codec=%s", i, subs.language_code.c_str(), g_codec ? g_codec : "(null)");
+				for (i = 0; i < n_text; i++)
+				{
+					gchar *g_codec = NULL, *g_lang = NULL;
+					GstTagList *tags = NULL;
+					g_signal_emit_by_name (m_gst_playbin, "get-text-tags", i, &tags);
+					subtitleStream subs;
+					subs.language_code = "und";
+					if (tags && GST_IS_TAG_LIST(tags))
+					{
+						if (gst_tag_list_get_string(tags, GST_TAG_LANGUAGE_CODE, &g_lang))
+						{
+							subs.language_code = g_lang;
+							g_free(g_lang);
+						}
+						gst_tag_list_get_string(tags, GST_TAG_SUBTITLE_CODEC, &g_codec);
+						gst_tag_list_free(tags);
+					}
 
-				GstPad* pad = 0;
-				g_signal_emit_by_name (m_gst_playbin, "get-text-pad", i, &pad);
-				if ( pad )
-					g_signal_connect (G_OBJECT (pad), "notify::caps", G_CALLBACK (gstTextpadHasCAPS), this);
+					eDebug("[eServiceMP3] subtitle stream=%i language=%s codec=%s", i, subs.language_code.c_str(), g_codec ? g_codec : "(null)");
 
-				subs.type = getSubtitleType(pad, g_codec);
-				gst_object_unref(pad);
-				g_free(g_codec);
-				m_subtitleStreams.push_back(subs);
+					GstPad* pad = 0;
+					g_signal_emit_by_name (m_gst_playbin, "get-text-pad", i, &pad);
+					if ( pad )
+						g_signal_connect (G_OBJECT (pad), "notify::caps", G_CALLBACK (gstTextpadHasCAPS), this);
+
+					subs.type = getSubtitleType(pad, g_codec);
+					gst_object_unref(pad);
+					g_free(g_codec);
+					subtitleStreams_temp.push_back(subs);
+				}
+
+				bool hasChanges = m_audioStreams != audioStreams_temp;
+				if (!hasChanges)
+					hasChanges = m_subtitleStreams != subtitleStreams_temp;
+
+				if (hasChanges)
+				{
+					eTrace("[eServiceMP3] audio or subtitle stream difference -- re enumerating");
+					m_audioStreams.assign(audioStreams_temp.begin(), audioStreams_temp.end());
+					m_subtitleStreams.assign(subtitleStreams_temp.begin(), subtitleStreams_temp.end());
+					eTrace("[eServiceMP3] evUpdatedInfo called for audiosubs");
+					m_event((iPlayableService*)this, evUpdatedInfo);
+				}
 			}
-			eDebug("[eServiceMP3] GST_MESSAGE_ASYNC_DONE before evUpdatedInfo");
-			m_event((iPlayableService*)this, evUpdatedInfo);
+			else
+			{
+				m_send_ev_start = true;
+			}
+
+			updateHDRFromVideoPad();
+
+			if (m_seek_paused)
+			{
+				m_seek_paused = false;
+				gst_element_set_state(m_gst_playbin, GST_STATE_PAUSED);
+			}
+
 			if ( m_errorInfo.missing_codec != "" )
 			{
 				if (m_errorInfo.missing_codec.find("video/") == 0 || (m_errorInfo.missing_codec.find("audio/") == 0 && m_audioStreams.empty()))
 					m_event((iPlayableService*)this, evUser+12);
 			}
-			/*+++*workaround for mp3 playback problem on some boxes - e.g. xtrend et9200 (if press stop and play or switch to the next track is the state 'playing', but plays not.
-			Restart the player-application or paused and then play the track fix this for once.)*/
-			/*if (!m_paused && codec_tofix)
-			{
-				std::string filename = "/proc/stb/info/boxtype";
-				FILE *f = fopen(filename.c_str(), "rb");
-				if (f)
-				{
-					char boxtype[6];
-					fread(boxtype, 6, 1, f);
-					fclose(f);
-					if (!memcmp(boxtype, "et5000", 6) || !memcmp(boxtype, "et6000", 6) || !memcmp(boxtype, "et6500", 6) || !memcmp(boxtype, "et9000", 6) || !memcmp(boxtype, "et9100", 6) || !memcmp(boxtype, "et9200", 6) || !memcmp(boxtype, "et9500", 6))
-					{
-						eDebug("[eServiceMP3] mp3,aac playback fix for xtrend et5x00,et6x00,et9x00 - set paused and then playing state");
-						GstStateChangeReturn ret;
-						ret = gst_element_set_state (m_gst_playbin, GST_STATE_PAUSED);
-						if (ret != GST_STATE_CHANGE_SUCCESS)
-						{
-							eDebug("[eServiceMP3] mp3 playback fix - failure set paused state - sleep one second before set playing state");
-							sleep(1);
-						}
-						gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
-					}
-				}
-			}*/
-			/*+++*/
 			break;
 		}
 		case GST_MESSAGE_ELEMENT:
@@ -2481,6 +2528,7 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 							gst_structure_get_int (msgstruct, "height", &m_height);
 							if (strstr(eventname, "Changed"))
 								m_event((iPlayableService*)this, evVideoSizeChanged);
+						updateHDRFromVideoPad();
 						}
 						else if (!strcmp(eventname, "eventFrameRateChanged") || !strcmp(eventname, "eventFrameRateAvail"))
 						{
@@ -2503,9 +2551,9 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 						else if (!strcmp(eventname, "redirect"))
 						{
 							const char *uri = gst_structure_get_string(msgstruct, "new-location");
-							// eDebug("[eServiceMP3] redirect to %s", uri);
+							eDebug("[eServiceMP3] redirect to %s", uri);
 							gst_element_set_state (m_gst_playbin, GST_STATE_NULL);
-							g_object_set(m_gst_playbin, "uri", uri, NULL);
+							g_object_set(G_OBJECT (m_gst_playbin), "uri", uri, NULL);
 							gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
 						}
 					}
@@ -2516,11 +2564,11 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 		case GST_MESSAGE_BUFFERING:
 			if (m_sourceinfo.is_streaming)
 			{
-				//GstBufferingMode mode;
+				GstBufferingMode mode;
 				gst_message_parse_buffering(msg, &(m_bufferInfo.bufferPercent));
-				// eDebug("[eServiceMP3] Buffering %u percent done", m_bufferInfo.bufferPercent);
-				//gst_message_parse_buffering_stats(msg, &mode, &(m_bufferInfo.avgInRate), &(m_bufferInfo.avgOutRate), &(m_bufferInfo.bufferingLeft));
-				//m_event((iPlayableService*)this, evBuffering);
+				eTrace("[eServiceMP3] Buffering %u percent done", m_bufferInfo.bufferPercent);
+				gst_message_parse_buffering_stats(msg, &mode, &(m_bufferInfo.avgInRate), &(m_bufferInfo.avgOutRate), &(m_bufferInfo.bufferingLeft));
+				m_event((iPlayableService*)this, evBuffering);
 				/*
 				 * we don't react to buffer level messages, unless we are configured to use a prefill buffer
 				 * (even if we are not configured to, we still use the buffer, but we rely on it to remain at the
@@ -2534,12 +2582,11 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 				{
 					if (m_bufferInfo.bufferPercent == 100)
 					{
-						GstState state, pending;
-						/* avoid setting to play while still in async state change mode */
-						gst_element_get_state(m_gst_playbin, &state, &pending, 5 * GST_SECOND);
-						if (state != GST_STATE_PLAYING && !m_first_paused)
+						GstState state;
+						gst_element_get_state(m_gst_playbin, &state, NULL, 0LL);
+						if (state != GST_STATE_PLAYING)
 						{
-							eDebug("[eServiceMP3] *** PREFILL BUFFER action start playing *** pending state was %s" , pending == GST_STATE_VOID_PENDING ? "NO_PENDING" : "A_PENDING_STATE" );
+							eDebug("[eServiceMP3] start playing");
 							gst_element_set_state (m_gst_playbin, GST_STATE_PLAYING);
 						}
 						/*
@@ -2549,11 +2596,11 @@ void eServiceMP3::gstBusCall(GstMessage *msg)
 						 * Ignore the first few buffering messages, giving the buffer the chance to recover
 						 * a bit, before we start handling empty buffer states again.
 						 */
-						m_ignore_buffering_messages = 10;
+						m_ignore_buffering_messages = 5;
 					}
-					else if (m_bufferInfo.bufferPercent == 0 && !m_first_paused)
+					else if (m_bufferInfo.bufferPercent == 0)
 					{
-						eDebug("[eServiceMP3] *** PREFILLBUFFER action start pause ***");
+						eDebug("[eServiceMP3] start pause");
 						gst_element_set_state (m_gst_playbin, GST_STATE_PAUSED);
 						m_ignore_buffering_messages = 0;
 					}
@@ -2602,10 +2649,10 @@ void eServiceMP3::HandleTocEntry(GstMessage *msg)
 		for (GList* i = gst_toc_get_entries(toc); i; i = i->next)
 		{
 			GstTocEntry *entry = static_cast<GstTocEntry*>(i->data);
-			if (gst_toc_entry_get_entry_type (entry) == GST_TOC_ENTRY_TYPE_EDITION && eConfigManager::getConfigBoolValue("config.usage.useChapterInfo"))
+			if (gst_toc_entry_get_entry_type (entry) == GST_TOC_ENTRY_TYPE_EDITION)
 			{
-				/* extra debug info for testing purposes should_be_removed later on */
-				//eDebug("[eServiceMP3] toc_type %s", gst_toc_entry_type_get_nick(gst_toc_entry_get_entry_type (entry)));
+				/* extra debug info for testing purposes CVR should_be_removed later on */
+				eTrace("[eServiceMP3] toc_type %s", gst_toc_entry_type_get_nick(gst_toc_entry_get_entry_type (entry)));
 				gint y = 0;
 				for (GList* x = gst_toc_entry_get_sub_entries (entry); x; x = x->next)
 				{
@@ -2615,7 +2662,9 @@ void eServiceMP3::HandleTocEntry(GstMessage *msg)
 						if (y == 0)
 						{
 							m_use_chapter_entries = true;
-							if (!m_cuesheet_loaded)
+							if (m_cuesheet_loaded)
+								m_cue_entries.clear();
+							else
 								loadCuesheet();
 						}
 						/* first chapter is movie start no cut needed */
@@ -2623,49 +2672,36 @@ void eServiceMP3::HandleTocEntry(GstMessage *msg)
 						{
 							gint64 start = 0;
 							gint64 pts = 0;
-							guint type = 0;
+							gint type = 0;
 							gst_toc_entry_get_start_stop_times(sub_entry, &start, NULL);
 							type = 2;
 							if(start > 0)
 								pts = start / 11111;
 							if (pts > 0)
 							{
-								/* check cue and toc for identical entries */
-								bool tocadd = true;
-								for (std::multiset<cueEntry>::iterator i(m_cue_entries.begin()); i != m_cue_entries.end(); ++i)
-								{
-									/* toc not add if cue available */
-									if (pts == i->where && type == i->what)
-									{
-										tocadd = false;
-										break;
-									}
-								}
-								if (tocadd)
-								{
-									m_cue_entries.insert(cueEntry(pts, type));
-								}
-								m_cuesheet_changed = 1;
-								m_event((iPlayableService*)this, evCuesheetChanged);
-								/* extra debug info for testing purposes should_be_removed later on */
-								/*eDebug("[eServiceMP3] toc_subtype %s,Nr = %d, start= %#"G_GINT64_MODIFIER "x",
-										gst_toc_entry_type_get_nick(gst_toc_entry_get_entry_type (sub_entry)), y + 1, pts); */
+								m_cue_entries.insert(cueEntry(pts, type));
+								/* extra debug info for testing purposes CVR should_be_removed later on */
+								eTrace("[eServiceMP3] toc_subtype %s,Nr = %d, start= %#" G_GINT64_MODIFIER "x",
+										gst_toc_entry_type_get_nick(gst_toc_entry_get_entry_type (sub_entry)), y + 1, pts);
 							}
 						}
 						y++;
 					}
 				}
+				if (y > 0)
+				{
+					m_cuesheet_changed = 1;
+					m_event((iPlayableService*)this, evCuesheetChanged);
+				}
 			}
 		}
-		//eDebug("[eServiceMP3] TOC entry from source %s processed", GST_MESSAGE_SRC_NAME(msg));
+		eDebug("[eServiceMP3] TOC entry from source %s processed", GST_MESSAGE_SRC_NAME(msg));
 	}
 	else
 	{
-		//eDebug("[eServiceMP3] TOC entry from source %s not used", GST_MESSAGE_SRC_NAME(msg));
-		;
+		eDebug("[eServiceMP3] TOC entry from source %s not used", GST_MESSAGE_SRC_NAME(msg));
 	}
 }
-
 void eServiceMP3::playbinNotifySource(GObject *object, GParamSpec *unused, gpointer user_data)
 {
 	GstElement *source = NULL;
@@ -2682,6 +2718,7 @@ void eServiceMP3::playbinNotifySource(GObject *object, GParamSpec *unused, gpoin
 				if (!strcmp(sourcename, "souphttpsrc"))
 				{
 					g_object_set(G_OBJECT(source), "timeout", HTTP_TIMEOUT, NULL);
+					g_object_set(G_OBJECT(source), "retries", 20, NULL);
 				}
 			}
 		}
@@ -2721,7 +2758,7 @@ void eServiceMP3::playbinNotifySource(GObject *object, GParamSpec *unused, gpoin
 				if (!name.empty() && !value.empty())
 				{
 					GValue header;
-					// eDebug("[eServiceMP3] setting extra-header '%s:%s'", name.c_str(), value.c_str());
+					eDebug("[eServiceMP3] setting extra-header '%s:%s'", name.c_str(), value.c_str());
 					memset(&header, 0, sizeof(GValue));
 					g_value_init(&header, G_TYPE_STRING);
 					g_value_set_string(&header, value.c_str());
@@ -2789,7 +2826,11 @@ audiotype_t eServiceMP3::gstCheckAudioPad(GstStructure* structure)
 			case 1:
 				{
 					gst_structure_get_int (structure, "layer", &layer);
-					return ( layer == 3 ) ? atMP3 : atMPEG;
+					if ( layer == 3 )
+						return atMP3;
+					else
+						return atMPEG;
+					break;
 				}
 			case 2:
 				return atAAC;
@@ -2802,12 +2843,12 @@ audiotype_t eServiceMP3::gstCheckAudioPad(GstStructure* structure)
 
 	else if ( gst_structure_has_name (structure, "audio/x-ac3") || gst_structure_has_name (structure, "audio/ac3") )
 		return atAC3;
+	else if (gst_structure_has_name (structure, "audio/x-eac3") || gst_structure_has_name (structure, "audio/eac3") || gst_structure_has_name (structure, "audio/x-true-hd") || gst_structure_has_name (structure, "audio/xTrueHD"))
+		return atEAC3;
 	else if ( gst_structure_has_name (structure, "audio/x-dts") || gst_structure_has_name (structure, "audio/dts") )
 		return atDTS;
-	else if ( gst_structure_has_name (structure, "audio/x-raw") )
-		return atPCM;
 
-	return atUnknown;
+	return atPCM;
 }
 
 void eServiceMP3::gstPoll(ePtr<GstMessageContainer> const &msg)
@@ -2873,7 +2914,7 @@ void eServiceMP3::gstTextpadHasCAPS_synced(GstPad *pad)
 	{
 		subtitleStream subs;
 
-//		eDebug("[eServiceMP3] gstTextpadHasCAPS:: signal::caps = %s", gst_caps_to_string(caps));
+		eDebug("[eServiceMP3] gstTextpadHasCAPS:: signal::caps = %s", gst_caps_to_string(caps));
 //		eDebug("[eServiceMP3] gstGhostpadHasCAPS_synced %p %d", pad, m_subtitleStreams.size());
 
 		if (m_currentSubtitleStream >= 0 && m_currentSubtitleStream < (int)m_subtitleStreams.size())
@@ -2920,20 +2961,25 @@ void eServiceMP3::pullSubtitle(GstBuffer *buffer)
 		GstMapInfo map;
 		if(!gst_buffer_map(buffer, &map, GST_MAP_READ))
 		{
-			//eDebug("[eServiceMP3] pullSubtitle gst_buffer_map failed");
+			eLog(3, "[eServiceMP3] pullSubtitle gst_buffer_map failed");
 			return;
 		}
-		gint64 buf_pos = GST_BUFFER_PTS(buffer);
+		int64_t buf_pos = GST_BUFFER_PTS(buffer);
 		size_t len = map.size;
-		// eDebug("[eServiceMP3] gst_buffer_get_size %zu map.size %zu", gst_buffer_get_size(buffer), len);
-		gint64 duration_ns = GST_BUFFER_DURATION(buffer);
+		eTrace("[eServiceMP3] gst_buffer_get_size %zu map.size %zu", gst_buffer_get_size(buffer), len);
+		int64_t duration_ns = GST_BUFFER_DURATION(buffer);
 		int subType = m_subtitleStreams[m_currentSubtitleStream].type;
-		//eDebug("[eServiceMP3] pullSubtitle type=%d size=%zu", subType, len);
+		eTrace("[eServiceMP3] pullSubtitle type=%d size=%zu", subType, len);
 		if ( subType )
 		{
-			if ( subType < stVOB )
+			if (subType == stDVB)
 			{
-				int delay_ms = eConfigManager::getConfigIntValue("config.subtitles.pango_subtitles_delay") / 90;
+				uint8_t * data = map.data;
+				m_dvb_subtitle_parser->processBuffer(data, len, buf_pos / 1000000ULL);
+			}
+			else if ( subType < stVOB )
+			{
+				int delay = eConfigManager::getConfigIntValue("config.subtitles.pango_subtitles_delay");
 				int subtitle_fps = eConfigManager::getConfigIntValue("config.subtitles.pango_subtitles_fps");
 
 				double convert_fps = 1.0;
@@ -2941,60 +2987,98 @@ void eServiceMP3::pullSubtitle(GstBuffer *buffer)
 					convert_fps = subtitle_fps / (double)m_framerate;
 
 				std::string line((const char*)map.data, len);
-				// eDebug("[eServiceMP3] got new text subtitle @ buf_pos = %lld ns (in pts=%lld), dur=%lld: '%s' ", buf_pos, buf_pos/11111, duration_ns, line.c_str());
+				// some media muxers do add an extra new line at the end off a muxed/reencoded srt to ssa codec
+				if (!line.empty() && line[line.length()-1] == '\n')
+					line.erase(line.length()-1);
 
-				uint32_t start_ms = buf_pos / 1000000ULL;
+				eTrace("[eServiceMP3] got new text subtitle @ buf_pos = %lld ns (in pts=%lld), dur=%lld: '%s' ", buf_pos, buf_pos/11111, duration_ns, line.c_str());
+
+				uint32_t start_ms = ((buf_pos / 1000000ULL) * convert_fps) + (delay / 90);
 				uint32_t end_ms = start_ms + (duration_ns / 1000000ULL);
-				if (delay_ms > 0)
-				{
-					//eDebug("[eServiceMP3] sub title delay add is %d", delay_ms);
-					start_ms += delay_ms;
-					end_ms += delay_ms;
-				}
-				else if (delay_ms < 0)
-				{
-					if (start_ms >= (uint32_t)(delay_ms * -1))
-					{
-						//eDebug("[eServiceMP3] sub title delay substract is %d", delay_ms);
-						start_ms += delay_ms;
-						end_ms += delay_ms;
-					}
-				}
 				m_subtitle_pages.insert(subtitle_pages_map_pair_t(end_ms, subtitle_page_t(start_ms, end_ms, line)));
 				m_subtitle_sync_timer->start(1, true);
 			}
 			else
 			{
-				//eDebug("[eServiceMP3] unsupported subpicture... ignoring");
+				eLog(3, "[eServiceMP3] unsupported subpicture... ignoring");
 			}
 		}
 		gst_buffer_unmap(buffer, &map);
 	}
 }
 
+void eServiceMP3::newDVBSubtitlePage(const eDVBSubtitlePage &p)
+{
+	m_dvb_subtitle_pages.push_back(p);
+	pushDVBSubtitles();
+}
+
+void eServiceMP3::pushDVBSubtitles()
+{
+	pts_t running_pts = 0, decoder_ms;
+
+	if (getPlayPosition(running_pts) < 0)
+		eTrace("[eServiceMP3] Cant get current decoder time.");
+
+	while (1)
+	{
+		eDVBSubtitlePage dvb_page;
+		pts_t show_time;
+		if (!m_dvb_subtitle_pages.empty())
+		{
+			dvb_page = m_dvb_subtitle_pages.front();
+			show_time = dvb_page.m_show_time;
+		}
+		else
+			return;
+
+		decoder_ms = running_pts / 90;
+
+		// If subtitle is overdue or within 20ms the video timing then display it.
+		// If cant get decoder PTS then display the subtitles.
+		// If not, pause subtitle processing until the subtitle should be shown
+		pts_t diff = show_time - decoder_ms;
+		if (diff < 20 || decoder_ms == 0)
+		{
+			eTrace("[eServiceMP3] Showing subtitles at %lld. Current decoder time: %lld. Difference: %lld", show_time, decoder_ms, diff);
+			m_subtitle_widget->setPage(dvb_page);
+			m_dvb_subtitle_pages.pop_front();
+		}
+		else
+		{
+			eDebug("[eServiceMP3] Delay early subtitle by %.03fs. Page stack size %d", diff / 1000.0f, m_dvb_subtitle_pages.size());
+			m_dvb_subtitle_sync_timer->start(diff, 1);
+			break;
+		}
+	}
+}
+
 void eServiceMP3::pushSubtitles()
 {
 	pts_t running_pts = 0;
-	int32_t next_timer = 0, decoder_ms, start_ms, end_ms, diff_start_ms, diff_end_ms, delay_ms;
-	double convert_fps = 1.0;
+	int32_t next_timer = 0, decoder_ms, start_ms, end_ms, diff_start_ms, diff_end_ms;
 	subtitle_pages_map_t::iterator current;
-	// wait until clock is stable.
+
+	if (m_currentSubtitleStream < 0 || m_currentSubtitleStream >= (int)m_subtitleStreams.size())
+		return;
+
+	// wait until clock is stable
+
 	if (getPlayPosition(running_pts) < 0)
 		m_decoder_time_valid_state = 0;
-	if (m_decoder_time_valid_state == 0)
-		m_decoder_time_valid_state = 2;
-	else
-		m_decoder_time_valid_state = 4;
 
 	if (m_decoder_time_valid_state < 4)
 	{
 		m_decoder_time_valid_state++;
 
+		if (m_prev_decoder_time == running_pts)
+			m_decoder_time_valid_state = 0;
+
 		if (m_decoder_time_valid_state < 4)
 		{
 			//eDebug("[eServiceMP3] *** push subtitles, waiting for clock to stabilise");
 			m_prev_decoder_time = running_pts;
-			next_timer = 100;
+			next_timer = 50;
 			goto exit;
 		}
 
@@ -3002,10 +3086,9 @@ void eServiceMP3::pushSubtitles()
 	}
 
 	decoder_ms = running_pts / 90;
-	delay_ms = 0;
 
 #if 0
-		// eDebug("\n*** all subs: ");
+		eDebug("[eServiceMP3] *** all subs: ");
 
 		for (current = m_subtitle_pages.begin(); current != m_subtitle_pages.end(); current++)
 		{
@@ -3014,44 +3097,33 @@ void eServiceMP3::pushSubtitles()
 			diff_start_ms = start_ms - decoder_ms;
 			diff_end_ms = end_ms - decoder_ms;
 
-			// eDebug("[eServiceMP3]    start: %d, end: %d, diff_start: %d, diff_end: %d: %s",
+			eDebug("[eServiceMP3]    start: %d, end: %d, diff_start: %d, diff_end: %d: %s",
 					start_ms, end_ms, diff_start_ms, diff_end_ms, current->second.text.c_str());
 		}
 
-		// eDebug("\n\n");
 #endif
 
-	if (m_currentSubtitleStream >= 0 && m_currentSubtitleStream < (int)m_subtitleStreams.size() &&
-		m_subtitleStreams[m_currentSubtitleStream].type &&
-		m_subtitleStreams[m_currentSubtitleStream].type < stVOB)
+	for (current = m_subtitle_pages.lower_bound(decoder_ms); current != m_subtitle_pages.end(); current++)
 	{
-		delay_ms = eConfigManager::getConfigIntValue("config.subtitles.pango_subtitles_delay") / 90;
-		int subtitle_fps = eConfigManager::getConfigIntValue("config.subtitles.pango_subtitles_fps");
-		if (subtitle_fps > 1 && m_framerate > 0)
-			convert_fps = subtitle_fps / (double)m_framerate;
-	}
-
-	for (current = m_subtitle_pages.begin(); current != m_subtitle_pages.end(); current++)
-	{
-		start_ms = (current->second.start_ms * convert_fps) + delay_ms;
-		end_ms = (current->second.end_ms * convert_fps) + delay_ms;
+		start_ms = current->second.start_ms;
+		end_ms = current->second.end_ms;
 		diff_start_ms = start_ms - decoder_ms;
 		diff_end_ms = end_ms - decoder_ms;
 
 #if 0
-		// eDebug("[eServiceMP3] *** next subtitle: decoder: %d, start: %d, end: %d, duration_ms: %d, diff_start: %d, diff_end: %d : %s",
+		eDebug("[eServiceMP3] *** next subtitle: decoder: %d, start: %d, end: %d, duration_ms: %d, diff_start: %d, diff_end: %d : %s",
 			decoder_ms, start_ms, end_ms, end_ms - start_ms, diff_start_ms, diff_end_ms, current->second.text.c_str());
 #endif
 
 		if (diff_end_ms < 0)
 		{
-			//eDebug("[eServiceMP3] *** current sub has already ended, skip: %d\n", diff_end_ms);
+			//eDebug("[eServiceMP3] *** current sub has already ended, skip: %d", diff_end_ms);
 			continue;
 		}
 
 		if (diff_start_ms > 20)
 		{
-			//eDebug("[eServiceMP3] *** current sub in the future, start timer, %d\n", diff_start_ms);
+			//eDebug("[eServiceMP3] *** current sub in the future, start timer, %d", diff_start_ms);
 			next_timer = diff_start_ms;
 			goto exit;
 		}
@@ -3067,10 +3139,7 @@ void eServiceMP3::pushSubtitles()
 
 			pango_page.m_elements.push_back(ePangoSubtitlePageElement(rgbcol, current->second.text.c_str()));
 			pango_page.m_show_pts = start_ms * 90;			// actually completely unused by widget!
-			if (!m_subtitles_paused)
-				pango_page.m_timeout = end_ms - decoder_ms;		// take late start into account
-			else
-				pango_page.m_timeout = 60000;	//paused, subs must stay on (60s for now), avoid timeout in lib/gui/esubtitle.cpp: m_hide_subtitles_timer->start(m_pango_page.m_timeout, true);
+			pango_page.m_timeout = end_ms - decoder_ms;		// take late start into account
 
 			m_subtitle_widget->setPage(pango_page);
 		}
@@ -3093,24 +3162,33 @@ exit:
 
 RESULT eServiceMP3::enableSubtitles(iSubtitleUser *user, struct SubtitleTrack &track)
 {
-	bool starting_subtitle = false;
-	if (m_currentSubtitleStream != track.pid)
+	int m_subtitleStreams_size = int(m_subtitleStreams.size());
+	if (track.pid > m_subtitleStreams_size || track.pid < 1)
 	{
-		if (m_currentSubtitleStream == -1)
-			starting_subtitle = true;
-		g_object_set (m_gst_playbin, "current-text", -1, NULL);
-		m_cachedSubtitleStream = -1;
-		m_subtitle_sync_timer->stop();
-		m_subtitle_pages.clear();
-		m_prev_decoder_time = -1;
-		m_decoder_time_valid_state = 0;
-		m_currentSubtitleStream = track.pid;
-		m_cachedSubtitleStream = m_currentSubtitleStream;
-		g_object_set (m_gst_playbin, "current-text", m_currentSubtitleStream, NULL);
+		return -1;
+	}
+	eDebug ("[eServiceMP3][enableSubtitles] entered: subtitle stream %i track.pid %i", m_currentSubtitleStream, track.pid - 1);
+	g_object_set (G_OBJECT (m_gst_playbin), "current-text", -1, NULL);
+	m_subtitle_sync_timer->stop();
+	m_dvb_subtitle_sync_timer->stop();
+	m_dvb_subtitle_pages.clear();
+	m_subtitle_pages.clear();
+	m_prev_decoder_time = -1;
+	m_decoder_time_valid_state = 0;
+	m_currentSubtitleStream = track.pid - 1;
+	m_cachedSubtitleStream = m_currentSubtitleStream;
+	setCacheEntry(false, track.pid - 1);
+	g_object_set (G_OBJECT (m_gst_playbin), "current-text", m_currentSubtitleStream, NULL);
 
-		m_subtitle_widget = user;
+	if (track.type != stDVB)
+	{
+		m_clear_buffers = true;
+		clearBuffers();
+	}
 
-		eDebug ("[eServiceMP3] eServiceMP3::switched to subtitle stream %i", m_currentSubtitleStream);
+	m_subtitle_widget = user;
+
+	eDebug ("[eServiceMP3] switched to subtitle stream %i", m_currentSubtitleStream);
 
 #ifdef GSTREAMER_SUBTITLE_SYNC_MODE_BUG
 		/*
@@ -3120,13 +3198,6 @@ RESULT eServiceMP3::enableSubtitles(iSubtitleUser *user, struct SubtitleTrack &t
 		seekRelative(-1, 90000);
 #endif
 
-		if (m_last_seek_pos > 0 && !starting_subtitle)
-		{
-			seekTo(m_last_seek_pos);
-			gst_sleepms(50);
-		}
-
-	}
 	return 0;
 }
 
@@ -3135,9 +3206,12 @@ RESULT eServiceMP3::disableSubtitles()
 	eDebug("[eServiceMP3] disableSubtitles");
 	m_currentSubtitleStream = -1;
 	m_cachedSubtitleStream = m_currentSubtitleStream;
-	g_object_set (m_gst_playbin, "current-text", m_currentSubtitleStream, NULL);
+	setCacheEntry(false, -1);
+	g_object_set (G_OBJECT (m_gst_playbin), "current-text", m_currentSubtitleStream, NULL);
 	m_subtitle_sync_timer->stop();
+	m_dvb_subtitle_sync_timer->stop();
 	m_subtitle_pages.clear();
+	m_dvb_subtitle_pages.clear();
 	m_prev_decoder_time = -1;
 	m_decoder_time_valid_state = 0;
 	if (m_subtitle_widget) m_subtitle_widget->destroy();
@@ -3147,17 +3221,55 @@ RESULT eServiceMP3::disableSubtitles()
 
 RESULT eServiceMP3::getCachedSubtitle(struct SubtitleTrack &track)
 {
-
-	bool autoturnon = eConfigManager::getConfigBoolValue("config.subtitles.pango_autoturnon", true);
-	if (!autoturnon)
-		return -1;
-
-	if (m_cachedSubtitleStream >= 0 && m_cachedSubtitleStream < (int)m_subtitleStreams.size())
+	int m_subtitleStreams_size = (int)m_subtitleStreams.size();
+	if (m_autoturnon && m_subtitleStreams_size)
 	{
-		track.type = 2;
-		track.pid = m_cachedSubtitleStream;
-		track.page_number = int(m_subtitleStreams[m_cachedSubtitleStream].type);
+		eDebug("[eServiceMP3][getCachedSubtitle] m_cachedSubtitleStream == -2 && m_subtitleStreams_size)");
+		m_cachedSubtitleStream = 0;
+		int autosub_level = 5;
+		std::string configvalue;
+		std::vector<std::string> autosub_languages;
+		configvalue = eConfigManager::getConfigValue("config.autolanguage.subtitle_autoselect1");
+		if (configvalue != "" && configvalue != "None")
+			autosub_languages.push_back(configvalue);
+		configvalue = eConfigManager::getConfigValue("config.autolanguage.subtitle_autoselect2");
+		if (configvalue != "" && configvalue != "None")
+			autosub_languages.push_back(configvalue);
+		configvalue = eConfigManager::getConfigValue("config.autolanguage.subtitle_autoselect3");
+		if (configvalue != "" && configvalue != "None")
+			autosub_languages.push_back(configvalue);
+		configvalue = eConfigManager::getConfigValue("config.autolanguage.subtitle_autoselect4");
+		if (configvalue != "" && configvalue != "None")
+			autosub_languages.push_back(configvalue);
+		for (int i = 0; i < m_subtitleStreams_size; i++)
+		{
+			if (!m_subtitleStreams[i].language_code.empty())
+			{
+				int x = 1;
+				for (std::vector<std::string>::iterator it2 = autosub_languages.begin(); x < autosub_level && it2 != autosub_languages.end(); x++, it2++)
+				{
+					if ((*it2).find(m_subtitleStreams[i].language_code) != std::string::npos)
+					{
+						autosub_level = x;
+						m_cachedSubtitleStream = i;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	eDebug("[eServiceMP3][getCachedSubtitle] m_cachedSubtitleStream = %d; m_currentSubtitleStream = %d; m_subtitleStreams_size = %d ", m_cachedSubtitleStream, m_currentSubtitleStream, m_subtitleStreams_size);
+
+	if (m_cachedSubtitleStream >= 0 && m_cachedSubtitleStream < m_subtitleStreams_size)
+	{
+		eDebug("[eServiceMP3][getCachedSubtitle] (m_cachedSubtitleStream >= 0 && m_cachedSubtitleStream < m_subtitleStreams_size)");
+		subtype_t type = m_subtitleStreams[m_cachedSubtitleStream].type;
+		track.type = type == stDVB ? 0 : 2;
+		track.pid = m_cachedSubtitleStream + 1;
+		track.page_number = int(type);
 		track.magazine_number = 0;
+		track.language_code = m_subtitleStreams[m_cachedSubtitleStream].language_code;
 		return 0;
 	}
 	return -1;
@@ -3166,7 +3278,7 @@ RESULT eServiceMP3::getCachedSubtitle(struct SubtitleTrack &track)
 RESULT eServiceMP3::getSubtitleList(std::vector<struct SubtitleTrack> &subtitlelist)
 {
 // 	eDebug("[eServiceMP3] getSubtitleList");
-	int stream_idx = 0;
+	int stream_idx = 1;
 
 	for (std::vector<subtitleStream>::iterator IterSubtitleStream(m_subtitleStreams.begin()); IterSubtitleStream != m_subtitleStreams.end(); ++IterSubtitleStream)
 	{
@@ -3177,9 +3289,20 @@ RESULT eServiceMP3::getSubtitleList(std::vector<struct SubtitleTrack> &subtitlel
 		case stVOB:
 		case stPGS:
 			break;
+		case stDVB:
+		{
+			struct SubtitleTrack track = {};
+			track.type = 0;
+			track.pid = stream_idx;
+			track.page_number = int(type);
+			track.magazine_number = 0;
+			track.language_code = IterSubtitleStream->language_code;
+			subtitlelist.push_back(track);
+			break;
+		}
 		default:
 		{
-			struct SubtitleTrack track;
+			struct SubtitleTrack track = {};
 			track.type = 2;
 			track.pid = stream_idx;
 			track.page_number = int(type);
@@ -3190,7 +3313,7 @@ RESULT eServiceMP3::getSubtitleList(std::vector<struct SubtitleTrack> &subtitlel
 		}
 		stream_idx++;
 	}
-	// eDebug("[eServiceMP3] getSubtitleList finished");
+	eDebug("[eServiceMP3] getSubtitleList finished");
 	return 0;
 }
 
@@ -3252,7 +3375,7 @@ void eServiceMP3::setCutList(ePyObject list)
 		pts_t pts = PyLong_AsLongLong(ppts);
 		int type = PyLong_AsLong(ptype);
 		m_cue_entries.insert(cueEntry(pts, type));
-		eDebug("[eServiceMP3] adding %" G_GINT64_FORMAT " type %d", (gint64)pts, type);
+		eDebug("[eServiceMP3] adding %08llx, %d", pts, type);
 	}
 	m_cuesheet_changed = 1;
 	m_event((iPlayableService*)this, evCuesheetChanged);
@@ -3266,7 +3389,7 @@ void eServiceMP3::setCutListEnable(int enable)
 int eServiceMP3::setBufferSize(int size)
 {
 	m_buffer_size = size;
-	g_object_set (m_gst_playbin, "buffer-size", m_buffer_size, NULL);
+	g_object_set (G_OBJECT (m_gst_playbin), "buffer-size", m_buffer_size, NULL);
 	return 0;
 }
 
@@ -3294,17 +3417,17 @@ void eServiceMP3::setAC3Delay(int delay)
 		 * If either the video or audio sink is of a different type,
 		 * we have no chance to get them synced anyway.
 		 */
-		if (dvb_videosink)
+		if (videoSink)
 		{
 			config_delay_int += eConfigManager::getConfigIntValue("config.av.generalAC3delay");
 		}
 		else
 		{
-			// eDebug("[eServiceMP3]dont apply ac3 delay when no video is running!");
+			eDebug("[eServiceMP3] dont apply ac3 delay when no video is running!");
 			config_delay_int = 0;
 		}
 
-		if (dvb_audiosink)
+		if (audioSink)
 		{
 			eTSMPEGDecoder::setHwAC3Delay(config_delay_int);
 		}
@@ -3325,17 +3448,17 @@ void eServiceMP3::setPCMDelay(int delay)
 		 * If either the video or audio sink is of a different type,
 		 * we have no chance to get them synced anyway.
 		 */
-		if (dvb_videosink)
+		if (videoSink)
 		{
 			config_delay_int += eConfigManager::getConfigIntValue("config.av.generalPCMdelay");
 		}
 		else
 		{
-			// eDebug("[eServiceMP3] dont apply pcm delay when no video is running!");
+			eDebug("[eServiceMP3] dont apply pcm delay when no video is running!");
 			config_delay_int = 0;
 		}
 
-		if (dvb_audiosink)
+		if (audioSink)
 		{
 			eTSMPEGDecoder::setHwPCMDelay(config_delay_int);
 		}
@@ -3351,13 +3474,18 @@ void eServiceMP3::loadCuesheet()
 	}
 	else
 	{
-		//eDebug("[eServiceMP3] skip loading cuesheet multiple times");
+		eDebug("[eServiceMP3] skip loading cuesheet multiple times");
 		return;
 	}
 
 	m_cue_entries.clear();
+	/* only load manual cuts if no chapter info avbl CVR */
+	if (m_use_chapter_entries)
+		return;
 
 	std::string filename = m_ref.path + ".cuts";
+
+	m_cue_entries.clear();
 
 	FILE *f = fopen(filename.c_str(), "rb");
 
@@ -3376,102 +3504,54 @@ void eServiceMP3::loadCuesheet()
 			where = be64toh(where);
 			what = ntohl(what);
 
-			if (what < 4)
-				m_cue_entries.insert(cueEntry(where, what));
+			if (what > 3)
+				break;
 
-			//if (m_cuesheet_changed == 2)
-			//	eDebug("[eServiceMP3] reloading cuts: %" G_GINT64_FORMAT " type %d", (gint64)where, what);
-
+			m_cue_entries.insert(cueEntry(where, what));
 		}
 		fclose(f);
 		eDebug("[eServiceMP3] cuts file has %zd entries", m_cue_entries.size());
-	}
-	else
+	} else
 		eDebug("[eServiceMP3] cutfile not found!");
 
 	m_cuesheet_changed = 0;
 	m_event((iPlayableService*)this, evCuesheetChanged);
 }
-/* cuesheet */
+/* cuesheet CVR */
 void eServiceMP3::saveCuesheet()
 {
 	std::string filename = m_ref.path;
 
-	if (::access(filename.c_str(), R_OK) < 0)
+		/* save cuesheet only when main file is accessible. */
+		/* save cuesheet only when main file is accessible. and no TOC chapters avbl*/
+	if ((::access(filename.c_str(), R_OK) < 0) || m_use_chapter_entries)
 		return;
-
 	filename.append(".cuts");
-
-	struct stat s;
-	bool removefile = false;
-	bool use_videocuesheet = eConfigManager::getConfigBoolValue("config.usage.useVideoCuesheet");
-	bool use_audiocuesheet = eConfigManager::getConfigBoolValue("config.usage.useAudioCuesheet");
-	bool exist_cuesheetfile = (stat(filename.c_str(), &s) == 0);
-
-	if (!exist_cuesheetfile && m_cue_entries.size() == 0)
-		return;
-	else if ((use_videocuesheet && !m_sourceinfo.is_audio) || (m_sourceinfo.is_audio && use_audiocuesheet))
+	/* do not save to file if there are no cuts */
+	/* remove the cuts file if cue is empty */
+	if(m_cue_entries.begin() == m_cue_entries.end())
 	{
-		if (m_cue_entries.size() == 0)
-		{
-			m_cuesheet_loaded = false;
-			//m_cuesheet_changed = 2;
-			loadCuesheet();
-			if (m_cue_entries.size() != 0)
-			{
-				eDebug("[eServiceMP3] *** NO NEW CUTS TO WRITE CUTS FILE ***");
-				return;
-			}
-			else
-			{
-				eDebug("[eServiceMP3] *** REMOVING EXISTING CUTS FILE NO LAST PLAY NO MANUAL CUTS ***");
-				removefile = true;
-			}
-		}
-		else
-			eDebug("[eServiceMP3] *** WRITE CUTS TO CUTS FILE ***");
-	}
-	else if (exist_cuesheetfile)
-	{
-		eDebug("[eServiceMP3] *** REMOVING EXISTING CUTS FILE ***");
-		removefile = true;
-	}
-	else
+		if (::access(filename.c_str(), F_OK) == 0)
+			remove(filename.c_str());
 		return;
+	}
 
 	FILE *f = fopen(filename.c_str(), "wb");
 
 	if (f)
 	{
-		if (removefile)
-		{
-			fclose(f);
-			remove(filename.c_str());
-			eDebug("[eServiceMP3] cuts file has been removed");
-			return;
-		}
-
-		signed long long where = 0;
-		guint what = 0;
+		unsigned long long where;
+		int what;
 
 		for (std::multiset<cueEntry>::iterator i(m_cue_entries.begin()); i != m_cue_entries.end(); ++i)
 		{
-			if (where == i->where && what == i->what)
-				/* ignore double entries */
-				continue;
-			else
-			{
-				where = htobe64(i->where);
-				what = htonl(i->what);
-				fwrite(&where, sizeof(where), 1, f);
-				fwrite(&what, sizeof(what), 1, f);
-				/* temorary save for comparing */
-				where = i->where;
-				what = i->what;
-			}
+			where = htobe64(i->where);
+			what = htonl(i->what);
+			fwrite(&where, sizeof(where), 1, f);
+			fwrite(&what, sizeof(what), 1, f);
+
 		}
 		fclose(f);
-		eDebug("[eServiceMP3] cuts file has been write");
 	}
 	m_cuesheet_changed = 0;
 }

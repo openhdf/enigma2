@@ -254,12 +254,13 @@ int eDVBSubtitleParser::subtitle_process_pixel_data(subtitle_region *region, sub
 	default:
 		return -1;
 	}
+	return 0;
 }
 
-int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
+int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment, bool isBufferProcess)
 {
 	int segment_type, page_id, segment_length, processed_length;
-	if (*segment++ !=  0x0F)
+	if (*segment++ !=  DVB_SUB_SYNC_BYTE)
 	{
 		eDebug("[eDVBSubtitleParser] out of sync.");
 		return -1;
@@ -269,9 +270,9 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 	page_id |= *segment++;
 	segment_length  = *segment++ << 8;
 	segment_length |= *segment++;
-	if (segment_type == 0xFF)
+	if (segment_type == DVB_SUB_SEGMENT_STUFFING)
 		return segment_length + 6;
-	if (page_id != m_composition_page_id && page_id != m_ancillary_page_id)
+	if (page_id != m_composition_page_id && page_id != m_ancillary_page_id && !isBufferProcess)
 		return segment_length + 6;
 
 	subtitle_page *page, **ppage;
@@ -290,7 +291,7 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 
 	switch (segment_type)
 	{
-	case 0x10: // page composition segment
+	case DVB_SUB_SEGMENT_PAGE_COMPOSITION:
 	{
 		int page_time_out = *segment++; processed_length++;
 		int page_version_number = *segment >> 4;
@@ -320,15 +321,19 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 
 		page->state = page_state;
 
-		// when acquisition point or mode change: remove all displayed pages.
+		// Clear page_region list before processing any type of PCS
+		while (page->page_regions)
+		{
+			subtitle_page_region *p = page->page_regions->next;
+			delete page->page_regions;
+			page->page_regions = p;
+		}
+		page->page_regions=0;
+
+		// when acquisition point or mode change: remove all displayed regions.
 		if ((page_state == 1) || (page_state == 2))
 		{
-			while (page->page_regions)
-			{
-				subtitle_page_region *p = page->page_regions->next;
-				delete page->page_regions;
-				page->page_regions = p;
-			}
+
 			while (page->regions)
 			{
 				subtitle_region *p = page->regions->next;
@@ -354,9 +359,6 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 		while (*r)
 			r = &(*r)->next;
 
-		if (processed_length == segment_length && !page->page_regions)
-			subtitle_redraw(page->page_id);
-
 		while (processed_length < segment_length)
 		{
 			subtitle_page_region *pr;
@@ -379,11 +381,9 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 			processed_length += 2;
 		}
 
-		if (processed_length != segment_length)
-			eDebug("[eDVBSubtitleParser] %d != %d", processed_length, segment_length);
 		break;
 	}
-	case 0x11: // region composition segment
+	case DVB_SUB_SEGMENT_REGION_COMPOSITION:
 	{
 		int region_id = *segment++; processed_length++;
 		int version_number = *segment >> 4;
@@ -414,6 +414,7 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 		{
 			*pregion = region = new subtitle_region;
 			region->next = 0;
+			region->buffer=0;
 			region->committed = false;
 		}
 		else if (region->version_number != version_number)
@@ -425,11 +426,6 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 				delete objects;
 				objects = n;
 			}
-			if (region->buffer)
-			{
-				region->buffer=0;
-			}
-			region->committed = false;
 		}
 		else
 			break;
@@ -444,9 +440,6 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 		region->height  = *segment++ << 8;
 		region->height |= *segment++;
 		processed_length += 2;
-
-		region->buffer = new gPixmap(eSize(region->width, region->height), 8, 1);
-		memset(region->buffer->surface->data, 0, region->height * region->buffer->surface->stride);
 
 		int depth;
 		depth = (*segment++ >> 2) & 7;
@@ -470,16 +463,23 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 			region_fill_flag = 1;
 		}
 
-		if (region_fill_flag)
-		{
-			if (depth == 1)
-				memset(region->buffer->surface->data, region_2bit_pixel_code, region->height * region->width);
-			else if (depth == 2)
-				memset(region->buffer->surface->data, region_4bit_pixel_code, region->height * region->width);
-			else if (depth == 3)
-				memset(region->buffer->surface->data, region_8bit_pixel_code, region->height * region->width);
-			else
-				eDebug("[eDVBSubtitleParser] !!!! invalid depth");
+//	create and initialise buffer only when buffer does not yet exist.
+
+		if (region->buffer==0) {
+			region->buffer = new gPixmap(eSize(region->width, region->height), 8, 1);
+			memset(region->buffer->surface->data, 0, region->height * region->buffer->surface->stride);
+
+			if (region_fill_flag)
+			{
+				if (depth == 1)
+					memset(region->buffer->surface->data, region_2bit_pixel_code, region->height * region->width);
+				else if (depth == 2)
+					memset(region->buffer->surface->data, region_4bit_pixel_code, region->height * region->width);
+				else if (depth == 3)
+					memset(region->buffer->surface->data, region_8bit_pixel_code, region->height * region->width);
+				else
+					eDebug("[eDVBSubtitleParser] !!!! invalid depth");
+			}
 		}
 
 		region->objects = 0;
@@ -521,7 +521,7 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 
 		break;
 	}
-	case 0x12: // CLUT definition segment
+	case DVB_SUB_SEGMENT_CLUT_DEFINITION:
 	{
 		int CLUT_id, CLUT_version_number;
 		subtitle_clut *clut, **pclut;
@@ -623,7 +623,7 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 		}
 		break;
 	}
-	case 0x13: // object data segment
+	case DVB_SUB_SEGMENT_OBJECT_DATA:
 	{
 		int object_id;
 		int object_coding_method;
@@ -720,7 +720,7 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 		}
 		break;
 	}
-	case 0x14: // display definition segment
+	case DVB_SUB_SEGMENT_DISPLAY_DEFINITION:
 	{
 		if (segment_length > 4)
 		{
@@ -752,17 +752,15 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment)
 			eDebug("[eDVBSubtitleParser] display definition segment to short %d!", segment_length);
 		break;
 	}
-	case 0x80: // end of display set segment
+	case DVB_SUB_SEGMENT_END_OF_DISPLAY_SET:
 	{
 		subtitle_redraw_all();
 		m_seen_eod = true;
-		break;
 	}
-	case 0xFF: // stuffing
+	case DVB_SUB_SEGMENT_STUFFING:
 		break;
 	default:
 		eDebug("[eDVBSubtitleParser] unhandled segment type %02x", segment_type);
-		break;
 	}
 
 	return segment_length + 6;
@@ -792,7 +790,7 @@ void eDVBSubtitleParser::subtitle_process_pes(uint8_t *pkt, int len)
 
 		m_seen_eod = false;
 
-		while (len && *pkt == 0x0F)
+		while (len && *pkt == DVB_SUB_SYNC_BYTE)
 		{
 			int l = subtitle_process_segment(pkt);
 			if (l < 0)
@@ -803,11 +801,37 @@ void eDVBSubtitleParser::subtitle_process_pes(uint8_t *pkt, int len)
 
 		if (len && *pkt != 0xFF)
 			eDebug("[eDVBSubtitleParser] strange data at the end");
-
-		if (!m_seen_eod)
-			subtitle_redraw_all();
 	}
 }
+
+void eDVBSubtitleParser::processBuffer(uint8_t *data, size_t len, pts_t pts)
+{
+	m_show_time = pts;
+
+	if (*data != 0x20) {
+		eWarning("[eDVBSubtitleParser] Tried to handle a PES packet private data that isn't a subtitle packet (does not start with 0x20)");
+		return;
+	}
+
+	data++; len--; // data identifier
+	data++; len--; // stream id;
+
+
+	m_seen_eod = false;
+	while (len && *data == DVB_SUB_SYNC_BYTE)
+	{
+		int l = subtitle_process_segment(data, true);
+		if (l < 0)
+			break;
+		data += l;
+		len -= l;
+	}
+
+	if (len && *data != DVB_SUB_SEGMENT_STUFFING)
+		eDebug("[eDVBSubtitleParser] strange data at the end");
+
+}
+
 
 void eDVBSubtitleParser::subtitle_redraw_all()
 {
@@ -893,9 +917,6 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 		}
 		if (reg)
 		{
-			if (reg->committed)
-				continue;
-
 			int x0 = region->region_horizontal_address;
 			int y0 = region->region_vertical_address;
 
@@ -983,7 +1004,7 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 								}
 								break;
 							}
-							// fallthrough !!
+							[[fallthrough]];
 						case 16: // b1 == 0 && b5 == 1
 							if (i & 128) // R = 33% x b8
 								palette[i].r = 0x55;
@@ -1004,7 +1025,7 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 							palette[i].r =
 							palette[i].g =
 							palette[i].b = 0x80; // 50%
-							// fall through!!
+							[[fallthrough]];
 						case 17: // b1 == 1 && b5 == 1
 							if (i & 128) // R += 16.7% x b8
 								palette[i].r += 0x2A;
@@ -1025,7 +1046,7 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 			}
 
 			int bcktrans = eConfigManager::getConfigIntValue("config.subtitles.dvb_subtitles_backtrans");
-			bool yellow = eConfigManager::getConfigBoolValue("config.subtitles.dvb_subtitles_yellow");
+			int color = eConfigManager::getConfigIntValue("config.subtitles.dvb_subtitles_color");
 
 			for (int i=0; i<clut_size; ++i)
 			{
@@ -1039,13 +1060,45 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 						y -= 16;
 						cr -= 128;
 						cb -= 128;
-						palette[i].r = MAX(MIN(((298 * y            + 460 * cr) / 256), 255), 0);
-						palette[i].g = MAX(MIN(((298 * y -  55 * cb - 137 * cr) / 256), 255), 0);
-						palette[i].b = yellow?0:MAX(MIN(((298 * y + 543 * cb  ) / 256), 255), 0);
-						if (palette[i].r || palette[i].g || palette[i].b)
-							palette[i].a = (entries[i].T) & 0xFF;
+						if (color == 1) // yellow
+						{
+							palette[i].r = MAX(MIN(((298 * y            + 460 * cr) / 256), 255), 0);
+							palette[i].g = MAX(MIN(((298 * y -  55 * cb - 137 * cr) / 256), 255), 0);
+							palette[i].b = 0;
+						}
+						else if (color == 2) // green
+						{
+							palette[i].r = 0;
+							palette[i].g = MAX(MIN(((298 * y) / 256), 255), 0);
+							palette[i].b = 0;
+						}
+						else if (color == 3) // magenta
+						{
+							palette[i].r = MAX(MIN(((298 * y + 460 * cr) / 256), 255), 0);
+							palette[i].g = 0;
+							palette[i].b = MAX(MIN(((298 * y + 543 * cb) / 256), 255), 0);
+						}
+						else if (color == 4) // cyan
+						{
+							palette[i].r = 0;
+							palette[i].g = MAX(MIN(((298 * y + 543 * cb) / 256), 255), 0);
+							palette[i].b = MAX(MIN(((298 * y + 543 * cb) / 256), 255), 0);
+						}
+						else // original
+						{
+							palette[i].r = MAX(MIN(((298 * y            + 460 * cr) / 256), 255), 0);
+							palette[i].g = MAX(MIN(((298 * y -  55 * cb - 137 * cr) / 256), 255), 0);
+							palette[i].b = MAX(MIN(((298 * y + 543 * cb) / 256), 255), 0);
+						}
+						if (bcktrans >= 0)
+						{
+							if (palette[i].r || palette[i].g || palette[i].b)
+								palette[i].a = (entries[i].T) & 0xFF;
+							else
+								palette[i].a = bcktrans;
+						}
 						else
-							palette[i].a = bcktrans;
+							palette[i].a = (entries[i].T) & 0xFF;
 					}
 					else
 					{
@@ -1071,6 +1124,10 @@ void eDVBSubtitleParser::subtitle_redraw(int page_id)
 }
 
 DEFINE_REF(eDVBSubtitleParser);
+
+eDVBSubtitleParser::eDVBSubtitleParser()
+	:m_pages(0), m_display_size(720,576)
+{ }
 
 eDVBSubtitleParser::eDVBSubtitleParser(iDVBDemux *demux)
 	:m_pages(0), m_display_size(720,576)
