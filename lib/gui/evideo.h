@@ -9,19 +9,21 @@ class eVideoWidget: public eLabel
 	int m_state;
 	eRect m_user_rect;
 	int m_decoder;
-	bool m_overscan;
 	static ePtr<eTimer> fullsizeTimer;
 	static int pendingFullsize;
 	static int posFullsizeLeft;
 	static int posFullsizeTop;
 	static int posFullsizeWidth;
 	static int posFullsizeHeight;
+	static int lastPigLeft[2];
+	static int lastPigTop[2];
+	static int lastPigWidth[2];
+	static int lastPigHeight[2];
 
 public:
 	eVideoWidget(eWidget *parent);
 	~eVideoWidget();
 	void setDecoder(int target);
-	void setOverscan(bool overscan);
 	void setFBSize(eSize size);
 	void setFullScreenPosition(eRect pos);
 	static void setFullsize(bool force = false);
