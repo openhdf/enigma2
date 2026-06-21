@@ -93,13 +93,6 @@ class ServiceInfo(Poll, Converter):
 	PROGRESSIVE = 39
 	VIDEO_INFO = 40
 	IS_SOFTCSA = 44
-	IS_STREAM_RELAY = 45
-	HDR_TYPE = 46
-	IS_HDR10_FILE = 47
-	IS_HLG_FILE = 48
-	IS_DV_FILE = 49
-	IS_ANYHDR_FILE = 50
-	IS_HDR_GENERIC_FILE = 51
 
 	def __init__(self, type):
 		Poll.__init__(self)
@@ -151,15 +144,7 @@ class ServiceInfo(Poll, Converter):
 			"IsVideoMPEG2": (self.IS_VIDEO_MPEG2, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsVideoAVC": (self.IS_VIDEO_AVC, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsVideoHEVC": (self.IS_VIDEO_HEVC, (iPlayableService.evUpdatedInfo, iPlayableService.evVideoSizeChanged)),
-			"HDRType": (self.HDR_TYPE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsHDR10File": (self.IS_HDR10_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsHLGFile": (self.IS_HLG_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsDVFile": (self.IS_DV_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsHDRGenericFile": (self.IS_HDR_GENERIC_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsAnyHDRFile": (self.IS_ANYHDR_FILE, (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 		}[type]
-		if self.type in (self.HDR_TYPE, self.IS_HDR10_FILE, self.IS_HLG_FILE, self.IS_DV_FILE, self.IS_ANYHDR_FILE, self.IS_HDR_GENERIC_FILE):
-			self.poll_interval = 2000
 
 	def _isHDMIIn(self, info):
 		return eServiceReference(info.getInfoString(iServiceInformation.sServiceref)).type == eServiceReference.idServiceHDMIIn
@@ -371,18 +356,6 @@ class ServiceInfo(Poll, Converter):
 			elif self.type == self.IS_HLG and not isRef:
 				hdr = info.getInfo(iServiceInformation.sHDRType)
 				return hdr == 2 if hdr > 0 else info.getInfo(iServiceInformation.sGamma) == 3
-			elif self.type == self.IS_HDR10_FILE:
-				return self._readHDRType() == 1
-			elif self.type == self.IS_HLG_FILE:
-				return self._readHDRType() == 2
-			elif self.type == self.IS_DV_FILE:
-				return self._readHDRType() == 4
-			elif self.type == self.IS_HDR_GENERIC_FILE:
-				return self._readHDRType() == 3
-			elif self.type == self.IS_ANYHDR_FILE:
-				return self._readHDRType() > 0
-			elif self.type == self.HDR_TYPE and not isRef:
-				return self._readHDRType() > 0
 			elif self.type == self.IS_VIDEO_MPEG2 and not isRef:
 				return info.getInfo(iServiceInformation.sVideoType) == 0
 			elif self.type == self.IS_VIDEO_AVC and not isRef:
