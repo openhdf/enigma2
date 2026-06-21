@@ -94,6 +94,7 @@ class ServiceInfo(Poll, Converter):
 	VIDEO_INFO = 40
 	IS_SOFTCSA = 44
 
+
 	def __init__(self, type):
 		Poll.__init__(self)
 		Converter.__init__(self, type)
