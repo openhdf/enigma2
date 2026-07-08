@@ -1885,3 +1885,4 @@ def patchTuxtxtConfFile(dummyConfigElement):
 	print("[tuxtxt] patched tuxtxt2.conf")
 
 	config.usage.tuxtxt_ConfFileHasBeenPatched.setValue(True)
+
