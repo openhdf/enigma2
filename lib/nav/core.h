@@ -92,8 +92,14 @@ public:
     void getRecordingsTypesOnly(std::vector<pNavigation::RecordType> &services, pNavigation::RecordType type);
     void getRecordingsSlotIDsOnly(std::vector<int> &slotids, pNavigation::RecordType type);
     std::map<ePtr<iRecordableService>, eServiceReference, std::less<iRecordableService*> > getRecordingsServices(pNavigation::RecordType type);
+    std::map<ePtr<iRecordableService>, eServiceReference, std::less<iRecordableService*> > getRecordingsServices() { return m_recordings_services; }
 
+    eServiceReference m_runningServiceRef;
+    eServiceReference m_runningPiPServiceRef;
+    RESULT clearPiPService(void);
     RESULT pause(int p);
+    RESULT getCurrentServiceReference(eServiceReference &service);
+    RESULT getCurrentPiPServiceReference(eServiceReference &service);
     eNavigation(iServiceHandler *serviceHandler, int decoder = 0);
     static eNavigation *getInstance() { return instance; }
     virtual ~eNavigation();

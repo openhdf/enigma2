@@ -130,7 +130,7 @@ int eStaticServiceDVBInformation::isPlayable(const eServiceReference &ref, const
 		int system;
 		((const eServiceReferenceDVB&)ref).getChannelID(chid);
 		((const eServiceReferenceDVB&)ignore).getChannelID(chid_ignore);
-		return res_mgr->canAllocateChannel(chid, chid_ignore, system);
+		return res_mgr->canAllocateChannel(chid, chid_ignore, eDVBChannelID(), system);
 	}
 	return 0;
 }
@@ -275,7 +275,7 @@ int eStaticServiceDVBBouquetInformation::isPlayable(const eServiceReference &ref
 			};
 			int system;
 			((const eServiceReferenceDVB&)*it).getChannelID(chid);
-			int tmp = res->canAllocateChannel(chid, chid_ignore, system, simulate);
+			int tmp = res->canAllocateChannel(chid, chid_ignore, eDVBChannelID(), system, simulate);
 			if (prio_order == 127) // ignore dvb-type priority, try all alternatives one-by-one
 			{
 				if (((tmp > 0) || (!it->path.empty())))
@@ -1017,7 +1017,7 @@ RESULT eServiceFactoryDVB::offlineOperations(const eServiceReference &ref, ePtr<
 
 RESULT eServiceFactoryDVB::lookupService(ePtr<eDVBService> &service, const eServiceReference &ref)
 {
-	if (!ref.path.empty()) // playback
+	if (!ref.path.empty() && !ref.isStreamRelay) // playback
 	{
 		eDVBMetaParser parser;
 		int ret=parser.parseFile(ref.path);
@@ -1029,6 +1029,15 @@ RESULT eServiceFactoryDVB::lookupService(ePtr<eDVBService> &service, const eServ
 		}
 		if (!ret)
 			eDVBDB::getInstance()->parseServiceData(service, parser.m_service_data);
+	}
+	else if (ref.isStreamRelay)
+	{
+		int err;
+		if ((err = eDVBDB::getInstance()->getService(eServiceReferenceDVB(ref.compareSref), service)) != 0)
+		{
+			eTrace("[eServiceFactoryDVB] lookupService SR original service failed!");
+			return err;
+		}
 	}
 	else
 	{
@@ -1578,9 +1587,9 @@ RESULT eDVBServicePlay::connectEvent(const sigc::slot<void(iPlayableService*,int
 RESULT eDVBServicePlay::pause(ePtr<iPauseableService> &ptr)
 {
 		/* note: we check for timeshift to be enabled,
-		   not neccessary active. if you pause when timeshift
-		   is not active, you should activate it when unpausing */
-	if ((!m_is_pvr) && (!m_timeshift_enabled))
+			not neccessary active. if you pause when timeshift
+			is not active, you should activate it when unpausing */
+	if ((!m_is_pvr) && (!m_timeshift_enabled) && (m_reference.path.empty() || m_reference.isStreamRelay))
 	{
 		ptr = nullptr;
 		return -1;
@@ -2194,8 +2203,12 @@ int eDVBServicePlay::getInfo(int w)
 		return ((const eServiceReferenceDVB&)m_reference).getTransportStreamID().get();
 	case sNamespace:
 		// use origiginal namespace
-		if (!m_reference.alternativeurl.empty()){
-			return ((const eServiceReferenceDVB&)eServiceReferenceDVB(m_reference.alternativeurl)).getDVBNamespace().get();
+		if (m_reference.isStreamRelay){
+			eServiceReferenceDVB m_parsed_ref = eServiceReferenceDVB(m_reference.compareSref);
+			if (m_parsed_ref.valid())
+			{
+				return ((const eServiceReferenceDVB&)m_parsed_ref).getDVBNamespace().get();
+			}
 		}
 		return ((const eServiceReferenceDVB&)m_reference).getDVBNamespace().get();
 	case sProvider:
@@ -2217,14 +2230,19 @@ std::string eDVBServicePlay::getInfoString(int w)
 	switch (w)
 	{
 	case sProvider:
+	{
 		if (!m_dvb_service) return "";
-		if(m_dvb_service->m_provider_name.empty() && !m_reference.alternativeurl.empty())
-		{
-			ePtr<eDVBService> sRelayServiceOrigSref;
-			eDVBDB::getInstance()->getService(eServiceReferenceDVB(m_reference.alternativeurl), sRelayServiceOrigSref);
-			m_dvb_service->m_provider_name = std::string(sRelayServiceOrigSref->m_provider_name);
+		if (m_dvb_service->m_provider_name.empty() && m_reference.isStreamRelay) {
+			eServiceReferenceDVB sRelaySref = eServiceReferenceDVB(m_reference.compareSref);
+			if (sRelaySref.valid())
+			{
+				ePtr<eDVBService> sRelayServiceOrigSref;
+				eDVBDB::getInstance()->getService(sRelaySref, sRelayServiceOrigSref);
+				m_dvb_service->m_provider_name = std::string(sRelayServiceOrigSref->m_provider_name);
+			}
 		}
 		return m_dvb_service->m_provider_name;
+	}
 	case sServiceref:
 		return m_reference.toString();
 	case sHBBTVUrl:
@@ -2280,9 +2298,13 @@ std::string eDVBServicePlay::getInfoString(int w)
 
 ePtr<iDVBTransponderData> eDVBServicePlay::getTransponderData()
 {
-	if(!m_reference.alternativeurl.empty())
+	if(m_reference.isStreamRelay)
 	{
-		return eStaticServiceDVBInformation().getTransponderData(eServiceReferenceDVB(m_reference.alternativeurl));
+		eServiceReferenceDVB srRef = eServiceReferenceDVB(m_reference.compareSref);
+		if (srRef.valid())
+		{
+			return eStaticServiceDVBInformation().getTransponderData(srRef);
+		}
 	}
 	return eStaticServiceDVBInformation().getTransponderData(m_reference);
 }
@@ -2649,7 +2671,7 @@ bool eDVBServiceBase::tryFallbackTuner(eServiceReferenceDVB &service, bool &is_s
 	service.getChannelID(chid); 						// this sets chid
 	eServiceReferenceDVB().getChannelID(chid_ignore);	// this sets chid_ignore
 
-	if(res_mgr->canAllocateChannel(chid, chid_ignore, system))	// this sets system
+	if(res_mgr->canAllocateChannel(chid, chid_ignore, eDVBChannelID(), system))	// this sets system
 		return false;
 
 	if (eConfigManager::getConfigBoolValue("config.usage.remote_fallback_alternative", false) && !(system == iDVBFrontend::feSatellite))
@@ -3973,8 +3995,6 @@ void eDVBServicePlay::checkSubtitleTiming()
 			return;
 
 		int diff = show_time - pos;
-//		eDebug("[eDVBServicePlay] Subtitle show %d page.pts=%lld pts=%lld diff=%d", type, show_time, pos, diff);
-
 		if (diff < 20*90 || diff > SUBT_TXT_ABNORMAL_PTS_DIFFS)
 		{
 			if (type == TELETEXT)

@@ -948,36 +948,11 @@ int eDVBServicePMTHandler::compareAudioSubtitleCode(const std::string &subtitleT
 
 int eDVBServicePMTHandler::getChannel(eUsePtr<iDVBChannel> &channel)
 {
-	if (!m_sr_channel && !m_reference.alternativeurl.empty())
-	{
-
-		ePtr<eDVBResourceManager> res_mgr;
-		if ( !eDVBResourceManager::getInstance( res_mgr ) )
-		{
-			std::list<eDVBResourceManager::active_channel> list;
-			res_mgr->getActiveChannels(list);
-			if(list.size()) {
-
-				eServiceReferenceDVB m_alternative_ref = eServiceReferenceDVB(m_reference.alternativeurl);
-				char buf[30];
-				sprintf(buf, "%x:%x:%x", m_alternative_ref.getTransportStreamID().get(), m_alternative_ref.getOriginalNetworkID().get(), m_alternative_ref.getDVBNamespace().get());
-				std::string alternativeChannelID = std::string(buf);
-
-				for (std::list<eDVBResourceManager::active_channel>::iterator i(list.begin()); i != list.end(); ++i)
-				{
-					std::string channelid = i->m_channel_id.toString();
-					if (channelid == alternativeChannelID)
-					{
-						m_sr_channel = i->m_channel;
-						break;
-					}
-				}
-
-			}
-		}
+	if (m_sr_channel) {
+		channel = m_sr_channel;
+	} else {
+		channel = m_channel;
 	}
-
-	channel = (m_sr_channel) ? m_sr_channel : m_channel;
 	if (channel)
 		return 0;
 	else
@@ -1155,6 +1130,28 @@ int eDVBServicePMTHandler::tuneExt(eServiceReferenceDVB &ref, ePtr<iTsSource> &s
 
 	if (!simulate)
 	{
+		// If is stream relay service then allocate the real channel so to provide correct frontend info
+
+		if (ref.isStreamRelay) {
+			eDVBChannelID chid;
+			eServiceReferenceDVB sRelayOrigSref = eServiceReferenceDVB(ref.compareSref);
+			sRelayOrigSref.getChannelID(chid);
+			res = m_resourceManager->allocateChannel(chid, m_sr_channel, simulate);
+		}
+
+
+		if (m_sr_channel) {
+			m_sr_channel->connectStateChange(
+				sigc::mem_fun(*this, &eDVBServicePMTHandler::channelStateChanged),
+				m_channelStateChanged_connection);
+			m_last_channel_state = -1;
+			channelStateChanged(m_sr_channel);
+
+			m_sr_channel->connectEvent(
+				sigc::mem_fun(*this, &eDVBServicePMTHandler::channelEvent),
+				m_channelEvent_connection);
+		}
+
 		if (m_channel)
 		{
 			m_channel->connectStateChange(

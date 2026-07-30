@@ -596,14 +596,13 @@ void eListboxServiceContent::setItemHeight(int height)
 		m_listbox->setItemHeight(height);
 }
 
-inline bool compareServices(const eServiceReference &src, const eServiceReference &trg) {
-	return (src.toString() == trg.alternativeurl);
-}
-
-bool eListboxServiceContent::checkServiceIsRecorded(eServiceReference ref,pNavigation::RecordType type)
+bool eListboxServiceContent::checkServiceIsRecorded(eServiceReference ref)
 {
+	eNavigation *nav = eNavigation::getInstance();
+	if (!nav)
+		return false;
 	std::map<ePtr<iRecordableService>, eServiceReference, std::less<iRecordableService*> > recordedServices;
-	recordedServices = eNavigation::getInstance()->getRecordingsServices(type);
+	recordedServices = nav->getRecordingsServices();
 	for (std::map<ePtr<iRecordableService>, eServiceReference >::iterator it = recordedServices.begin(); it != recordedServices.end(); ++it)
 	{
 		if (ref.flags & eServiceReference::isGroup)
@@ -611,15 +610,22 @@ bool eListboxServiceContent::checkServiceIsRecorded(eServiceReference ref,pNavig
 			ePtr<iDVBChannelList> db;
 			ePtr<eDVBResourceManager> res;
 			eDVBResourceManager::getInstance(res);
+			if (!res)
+				continue;
 			res->getChannelList(db);
-			eBouquet *bouquet=0;
-			db->getBouquet(ref, bouquet);
-			for (std::list<eServiceReference>::iterator i(bouquet->m_services.begin()); i != bouquet->m_services.end(); ++i)
-				if (*i == it->second || compareServices(*i, it->second))
-					return true;
+			eBouquet *bouquet = NULL;
+			if (!db->getBouquet(ref, bouquet))
+			{
+				for (std::list<eServiceReference>::iterator i(bouquet->m_services.begin()); i != bouquet->m_services.end(); ++i){
+					if (*i == it->second)
+						return true;
+				}
+			}
 		}
-		else if (ref == it->second || compareServices(ref, it->second))
-			return true;
+		else {
+			if (ref == it->second)
+				return true;
+		}
 	}
 	return false;
 }
@@ -709,10 +715,9 @@ void eListboxServiceContent::paint(gPainter &painter, eWindowStyle &style, const
 		m_service_center->info(*m_cursor, service_info);
 		eServiceReference ref = *m_cursor;
 		bool isMarker = ref.flags & eServiceReference::isMarker;
-		bool isPlayable = !(ref.flags & eServiceReference::isDirectory || isMarker);
-		bool isRecorded = m_record_indicator_mode && isPlayable && checkServiceIsRecorded(ref,pNavigation::RecordType(pNavigation::isRealRecording|pNavigation::isUnknownRecording));
-		bool isStreamed = m_record_indicator_mode && isPlayable && checkServiceIsRecorded(ref,pNavigation::isStreaming);
-		bool isPseudoRecorded = m_record_indicator_mode && isPlayable && checkServiceIsRecorded(ref,pNavigation::isPseudoRecording);
+		bool isDirectory = ref.flags & eServiceReference::isDirectory;
+		bool isPlayable = !(isDirectory || isMarker);
+		bool isRecorded = isPlayable && checkServiceIsRecorded(ref);
 		ePtr<eServiceEvent> evt;
 		bool serviceAvail = true;
 		bool serviceFallback = false;
@@ -739,20 +744,6 @@ void eListboxServiceContent::paint(gPainter &painter, eWindowStyle &style, const
 					serviceFallback = true;
 				}
 			}
-		}
-		if (m_record_indicator_mode == 3 && isPseudoRecorded)
-		{
-			if (m_color_set[servicePseudoRecorded])
-				painter.setForegroundColor(m_color[servicePseudoRecorded]);
-			else
-				painter.setForegroundColor(gRGB(0x41b1ec));
-		}
-		if (m_record_indicator_mode == 3 && isStreamed)
-		{
-			if (m_color_set[serviceStreamed])
-				painter.setForegroundColor(m_color[serviceStreamed]);
-			else
-				painter.setForegroundColor(gRGB(0xf56712));
 		}
 		if (m_record_indicator_mode == 3 && isRecorded)
 		{

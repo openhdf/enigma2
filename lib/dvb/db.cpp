@@ -262,9 +262,21 @@ bool eDVBService::isCrypted()
 
 int eDVBService::isPlayable(const eServiceReference &ref, const eServiceReference &ignore, bool simulate)
 {
-	// force is isPlayable for stream relay
-	if (!ignore.alternativeurl.empty())
-		return 1;
+	eServiceReferenceDVB sRelayOrigSref;
+	eServiceReference refCur;
+	eNavigation::getInstance()->getCurrentServiceReference(refCur);
+	if (refCur && refCur.isStreamRelay)
+	{
+		sRelayOrigSref = eServiceReferenceDVB(refCur.compareSref);
+	}
+
+	eServiceReference refCurPiP;
+	eNavigation::getInstance()->getCurrentPiPServiceReference(refCurPiP);
+
+	if (refCurPiP && refCurPiP.isStreamRelay)
+	{
+		sRelayOrigSref = eServiceReferenceDVB(refCurPiP.compareSref);
+	}
 
 	ePtr<eDVBResourceManager> res_mgr;
 	bool remote_fallback_enabled = eConfigManager::getConfigBoolValue("config.usage.remote_fallback_enabled", false);
@@ -273,13 +285,22 @@ int eDVBService::isPlayable(const eServiceReference &ref, const eServiceReferenc
 		eDebug("[eDVBService] isPlayble... no res manager!!");
 	else
 	{
-		eDVBChannelID chid, chid_ignore;
+		eDVBChannelID chid, chid_ignore, chid_ignore_sr;
 		int system;
 
 		((const eServiceReferenceDVB&)ref).getChannelID(chid);
 		((const eServiceReferenceDVB&)ignore).getChannelID(chid_ignore);
 
-		if (res_mgr->canAllocateChannel(chid, chid_ignore, system, simulate))
+		if ((refCur && refCur.isStreamRelay) || (refCurPiP && refCurPiP.isStreamRelay))
+		{
+			sRelayOrigSref.getChannelID(chid_ignore_sr);
+		}
+		else
+		{
+			chid_ignore_sr = eDVBChannelID();
+		}
+
+		if (res_mgr->canAllocateChannel(chid, chid_ignore, chid_ignore_sr, system, simulate))
 		{
 			std::string python_config_str;
 			bool use_ci_assignment = eConfigManager::getConfigBoolValue("config.misc.use_ci_assignment", false);
