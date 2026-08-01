@@ -13,6 +13,7 @@ from Components.config import (ConfigBoolean, ConfigEnableDisable,
                                NoSave, config)
 from Components.SystemInfo import BoxInfo
 from Tools.CList import CList
+from Tools.Directories import fileReadLine, fileWriteLine
 from Tools.HardwareInfo import HardwareInfo
 
 has_scart = False
@@ -910,13 +911,16 @@ def InitAVSwitch():
 				f.close()
 			except:
 				pass
-		config.av.hdmihdrtype = ConfigSelection(choices={
-				"auto": _("Auto"),
-				"dolby": _("dolby"),
-				"none": _("sdr"),
-				"hdr10": _("hdr10"),
-				"hlg": _("hlg")},
-				default="auto")
+		f = "/proc/stb/video/hdmi_hdrtype_choices"
+		choices = [("auto", _("Auto")),
+					("dolby", _("Dolby Vision")),
+					("sdr", _("SDR")),
+					("hdr10", _("HDR10")),
+					("hdr10+", _("HDR10+")),
+					("hlg", _("HLG"))]
+		default = "auto"
+		(choices, default) = readChoices(f, choices, default)
+		config.av.hdmihdrtype = ConfigSelection(choices=choices, default=default)
 		config.av.hdmihdrtype.addNotifier(setHdmiHdrType)
 	else:
 		config.av.hdmihdrtype = ConfigNothing()
@@ -927,6 +931,21 @@ def InitAVSwitch():
 		f.close()
 	else:
 		have_HDRSupport = False
+
+	hdrOsd = fileReadLine("/proc/stb/video/hdmi_hdr_osd", default=None)
+	SystemInfo["havehdmihdrosd"] = bool(hdrOsd)
+	if hdrOsd:
+		def setHDMIHdrOsd(configElement):
+			fileWriteLine("/proc/stb/video/hdmi_hdr_osd", configElement.value, source=MODULE_NAME)
+
+		hdrOsdChoices = [
+			("32767 0 -16384", _("GigaBlue optimized")),
+			("0 0 0", _("Broadcom default"))
+		]
+		config.av.hdmihdrosd = ConfigSelection(default=hdrOsd if hdrOsd in dict(hdrOsdChoices) else "32767 0 -16384", choices=hdrOsdChoices)
+		config.av.hdmihdrosd.addNotifier(setHDMIHdrOsd)
+	else:
+		config.av.hdmihdrosd = ConfigNothing()
 
 	BoxInfo.setItem("HDRSupport", have_HDRSupport)
 
