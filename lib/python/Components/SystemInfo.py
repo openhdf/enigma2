@@ -265,6 +265,9 @@ def setBoxInfoItems():
 	BoxInfo.setItem("ArchIsARM64", BoxInfo.getItem("architecture") == "aarch64" or "64" in BoxInfo.getItem("architecture"))
 	BoxInfo.setItem("ArchIsARM", BoxInfo.getItem("architecture").startswith(("arm", "cortex")))
 	BoxInfo.setItem("HasSoftCSA", eDVBCSAEngine.isAvailable())
+    BoxInfo.setItem("HDRSupport", fileExists("/proc/stb/hdmi/hlg_support_choices"))
+    BoxInfo.setItem("havehdmihdrtype", fileCheck("/proc/stb/video/hdmi_hdrtype"))
+    BoxInfo.setItem("havehdmihdrosd", bool(fileReadLine("/proc/stb/video/hdmi_hdr_osd", default=None)))
 
 
 setBoxInfoItems()
