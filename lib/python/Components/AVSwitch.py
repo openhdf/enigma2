@@ -13,7 +13,7 @@ from Components.config import (ConfigBoolean, ConfigEnableDisable,
                                NoSave, config)
 from Components.SystemInfo import BoxInfo
 from Tools.CList import CList
-from Tools.Directories import fileReadLine, fileWriteLine
+from Tools.Directories import fileReadLine, fileWriteLine, fileCheck
 from Tools.HardwareInfo import HardwareInfo
 
 has_scart = False
@@ -716,6 +716,17 @@ def InitAVSwitch():
 
 	def setAspectRatio(configElement):
 		map = {"4_3_letterbox": 0, "4_3_panscan": 1, "16_9": 2, "16_9_always": 3, "16_10_letterbox": 4, "16_10_panscan": 5, "16_9_letterbox": 6}
+
+	def readChoices(procx, choices, default):
+		if fileCheck(procx):
+			with open(procx, "r") as myfile:
+				procChoices = myfile.read().strip()
+			if procChoices:
+				choiceslist = procChoices.split(" ")
+				choices = [(item, _(item)) for item in choiceslist]
+				default = choiceslist[0]
+				# print(f"[AVSwitch][readChoices from Proc] choices={choices}, default={default}")
+		return (choices, default)
 		iAVSwitch.setAspectRatio(map[configElement.value])
 
 	iAVSwitch.setInput("ENCODER") # init on startup
@@ -723,7 +734,6 @@ def InitAVSwitch():
 		detected = False
 	else:
 		detected = eAVSwitch.getInstance().haveScartSwitch()
-
 	BoxInfo.setItem("ScartSwitch", detected)
 
 	if os_path.exists("/proc/stb/hdmi/bypass_edid_checking"):
