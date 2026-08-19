@@ -81,7 +81,7 @@ public:
 private:
 	ePtrList<eWidget> m_root;
 	void calcWidgetClipRegion(eWidget *widget, gRegion &parent_visible);
-	void paintBackground(eWidgetDesktopCompBuffer *comp);
+	void paintBackground(eWidgetDesktopCompBuffer *comp, bool clearDirty = true);
 
 	eMainloop *m_mainloop;
 	ePtr<eTimer> m_timer;

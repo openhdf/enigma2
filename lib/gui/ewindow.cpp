@@ -139,3 +139,4 @@ void eWindow::setAnimationMode(int mode)
 	 */
 	m_animation_mode = mode;
 }
+

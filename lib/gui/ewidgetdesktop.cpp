@@ -10,15 +10,22 @@ void eWidgetDesktop::addRootWidget(eWidget *root)
 	ASSERT(!root->m_desktop);
 
 	int invert_sense = 0;
-		/* buffered mode paints back-to-front, while immediate mode is front-to-back. */
+		/* m_root is always kept sorted front-to-back in immediate mode (used for
+		   clip region calculation, front to back), and back-to-front in buffered
+		   mode (used for composition, back to front). immediate mode painting
+		   itself walks m_root in reverse (back-to-front) -- see paint(). */
 	if (m_comp_mode == cmBuffered)
 		invert_sense = 1;
 
 	ePtrList<eWidget>::iterator insert_position = m_root.begin();
 
+		/* <= rather than < : among widgets sharing the same (e.g. default,
+		   unset) zPosition, the one added last ends up on top, consistent
+		   with how child widgets are stacked (see eWidget::insertIntoParent)
+		   and with the painting order below. */
 	for (;;)
 	{
-		if ((insert_position == m_root.end()) || (invert_sense ^ (insert_position->m_z_position < root->m_z_position)))
+		if ((insert_position == m_root.end()) || (invert_sense ^ (insert_position->m_z_position <= root->m_z_position)))
 		{
 			m_root.insert(insert_position, root);
 			break;
@@ -69,7 +76,6 @@ void eWidgetDesktop::calcWidgetClipRegion(eWidget *widget, gRegion &parent_visib
 		widget->m_visible_region &= parent_visible; // in parent space!
 
 		if (!widget->isTransparent())
-				/* remove everything this widget will contain from parent's visible list, unless widget is transparent. */
 			parent_visible -= widget->m_visible_region; // will remove child regions too!
 
 			/* now prepare for recursing to childs */
@@ -275,20 +281,21 @@ void eWidgetDesktop::setPalette(gPixmap &pm)
 	}
 }
 
-void eWidgetDesktop::paintBackground(eWidgetDesktopCompBuffer *comp)
+void eWidgetDesktop::paintBackground(eWidgetDesktopCompBuffer *comp, bool clearDirty)
 {
 	if (!comp)
 		return;
 
-	comp->m_dirty_region &= comp->m_background_region;
+	gRegion background_dirty = comp->m_dirty_region & comp->m_background_region;
 
 	gPainter painter(comp->m_dc);
 
-	painter.resetClip(comp->m_dirty_region);
+	painter.resetClip(background_dirty);
 	painter.setBackgroundColor(comp->m_background_color);
 	painter.clear();
 
-	comp->m_dirty_region = gRegion();
+	if (clearDirty)
+		comp->m_dirty_region = gRegion();
 }
 
 
@@ -301,6 +308,13 @@ void eWidgetDesktop::paintLayer(eWidget *widget, int layer)
 		return;
 	gPainter painter(comp->m_dc);
 	painter.moveOffset(-comp->m_position);
+		/* no pre-clear here: alphablended/gradient/rounded-corner drawing (see
+		   gPixmap::drawRectangle/drawRectangleNew) blends against whatever is
+		   already in the destination, and rounded corners outside the radius
+		   are deliberately left untouched. Both rely on the real content behind
+		   this widget -- the desktop background or another root widget -- having
+		   already been painted there (see paint()); clearing to a fixed color
+		   first would blend/leave that fixed color instead of what's behind. */
 	widget->doPaint(painter, comp->m_dirty_region, layer);
 	painter.resetOffset();
 }
@@ -309,25 +323,43 @@ void eWidgetDesktop::paint()
 {
 	m_require_redraw = 0;
 
-		/* walk all root windows. */
-	for (ePtrList<eWidget>::iterator i(m_root.begin()); i != m_root.end(); ++i)
+	if (m_comp_mode == cmImmediate)
 	{
+			/* paint the true (video) background first: widgets with a transparent,
+			   alphablended, gradient-alphablended or rounded-corner background rely
+			   on whatever is behind them -- the desktop background, or another root
+			   widget -- already being painted, so they can composite on top of it. */
+		paintBackground(&m_screen, false);
 
-		if (!(i->m_vis & eWidget::wVisShow))
-			continue;
+			/* m_root is sorted front-to-back (see addRootWidget). paint it back-to-
+			   front, so widgets further back are painted first and the ones in front
+			   of them (which may be transparent/blended) composite correctly on top,
+			   respecting zPosition. */
+		for (ePtrList<eWidget>::reverse_iterator i(m_root.rbegin()); i != m_root.rend(); ++i)
+		{
+			if (!(i->m_vis & eWidget::wVisShow))
+				continue;
 
-		if (m_comp_mode == cmImmediate)
 			paintLayer(i, 0);
-		else
+		}
+
+		m_screen.m_dirty_region = gRegion();
+	}
+	else
+	{
+			/* walk all root windows. */
+		for (ePtrList<eWidget>::iterator i(m_root.begin()); i != m_root.end(); ++i)
+		{
+			if (!(i->m_vis & eWidget::wVisShow))
+				continue;
+
 			for (int l = 0; l < MAX_LAYER; ++l)
 			{
 				paintLayer(i, l);
 				paintBackground(i->m_comp_buffer[l]);
 			}
+		}
 	}
-
-	if (m_comp_mode == cmImmediate)
-		paintBackground(&m_screen);
 
 	if (m_comp_mode == cmBuffered)
 	{
