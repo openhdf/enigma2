@@ -210,8 +210,13 @@ class PliExtraInfo(Poll, Converter):
 		return ""
 
 	def createResolution(self, info):
-		xres = info.getInfo(iServiceInformation.sVideoWidth)
-		if xres == -1:
+		avSwitch = eAVSwitch.getInstance()
+		xres = avSwitch.getResolutionX(0)
+		yres = avSwitch.getResolutionY(0)
+		avSwitch.reportVideoResolutionState(xres, yres)
+		if xres > 0:
+			return f"{xres}x{yres}{'p' if avSwitch.getProgressive() else 'i'}{(avSwitch.getFrameRate(0) + 500) // 1000}"
+		else:
 			return ""
 		yres = info.getInfo(iServiceInformation.sVideoHeight)
 		mode = ("i", "p", " ")[info.getInfo(iServiceInformation.sProgressive)]

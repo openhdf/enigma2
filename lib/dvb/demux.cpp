@@ -461,6 +461,7 @@ eDVBRecordFileThread::eDVBRecordFileThread(int packetsize, int bufferCount, int 
 	 m_current_offset(0),
 	 m_fd_dest(-1),
 	 m_sync_mode(sync_mode),
+	 m_discard_on_timeout(false),
 	 m_aio(bufferCount),
 	 m_current_buffer(m_aio.begin()),
 	 m_buffer_use_histogram(bufferCount+1, 0)
@@ -616,6 +617,7 @@ int eDVBRecordFileThread::AsyncIO::poll(int* short_write_count)
 {
 	if (aio.aio_buf == NULL)
 		return 0;
+	int err = aio_error(&aio);
 	if (aio_error(&aio) == EINPROGRESS)
 	{
 		return 1;
@@ -638,7 +640,14 @@ int eDVBRecordFileThread::AsyncIO::poll(int* short_write_count)
 	aio.aio_buf = NULL;
 	if (r < 0)
 	{
-		eDebug("[eDVBRecordFileThread] poll: aio_return returned failure: %m");
+		if (err == 0 || err == ECANCELED)
+		{
+			/* aio_error() reported success/cancel but aio_return() failed.
+			 * This happens on DVR/socket devices with incomplete POSIX AIO.
+			 * The operation itself completed - treat as done. */
+			return 0;
+		}
+		eDebug("[eDVBRecordFileThread] poll: aio failed (error=%d): %s", err, strerror(err));
 		return -1;
 	}
 	return 0;
@@ -766,6 +775,11 @@ int eDVBRecordFileThread::writeData(int len)
 
 		if (poll_ret == 0)
 		{
+			if (m_discard_on_timeout)
+			{
+				eDebug("[eDVBRecordFileThread] sync write poll timeout - discarding %d bytes", len);
+				return len;
+			}
 			eDebug("[eDVBRecordFileThread] sync write poll timeout");
 			return 0; // Timeout - return 0 to retry
 		}
@@ -811,6 +825,21 @@ int eDVBRecordFileThread::writeData(int len)
 	else
 	{
 		// Asynchronous write mode - better performance with buffer rotation
+		// When DVR is busy (e.g. CW loss), skip write to prevent 5s blocking
+		if (m_discard_on_timeout)
+		{
+			AsyncIOvector::iterator next_it = m_current_buffer;
+			++next_it;
+			if (next_it == m_aio.end())
+				next_it = m_aio.begin();
+
+			if (next_it->poll() > 0)
+			{
+				// Next slot still has pending AIO - DVR is busy
+				// Discard data instead of blocking in wait()
+				return len;
+			}
+		}
 		len = asyncWrite(len);
 		if (len < 0)
 		{
@@ -1086,6 +1115,14 @@ int eDVBRecordScrambledThread::writeData(int len)
 		// Parse AFTER descrambling for correct Access Points (.ap files)
 		m_ts_parser.parseData(m_current_offset, m_buffer, len);
 	}
+
+	// Best-effort passive tap for diagnostic consumers (see
+	// iDVBTSRecorder::setMonitorFD). m_buffer is already descrambled at
+	// this point when a descrambler is set. The fd is expected to be
+	// non-blocking; a short/failed write just drops data silently and
+	// must never affect the real record/decode path below.
+	if (m_monitor_fd >= 0)
+		(void)::write(m_monitor_fd, m_buffer, len);
 
 	// Call the appropriate parent writeData based on target type:
 	// - Streaming (socket): use eDVBRecordStreamThread::writeData() for proper socket handling
@@ -1386,6 +1423,19 @@ void eDVBTSRecorder::filepushEvent(int event)
 RESULT eDVBTSRecorder::setDescrambler(ePtr<iServiceScrambled> serviceDescrambler)
 {
 	m_thread->setDescrambler(serviceDescrambler);
+	return 0;
+}
+
+void eDVBTSRecorder::setDiscardOnTimeout(bool discard)
+{
+	m_thread->setDiscardOnTimeout(discard);
+}
+
+RESULT eDVBTSRecorder::setMonitorFD(int fd)
+{
+	if (!m_thread)
+		return -1;
+	m_thread->setMonitorFD(fd);
 	return 0;
 }
 

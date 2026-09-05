@@ -492,6 +492,9 @@ class AVSwitch:
 	def setAspectRatio(self, value):
 		eAVSwitch.getInstance().setAspectRatio(value)
 
+	def setAspectRatio(self, value):
+		eAVSwitch.getInstance().setAspectRatio(value)
+
 	def getAspectRatioSetting(self):
 		valstr = config.av.aspectratio.value
 		if valstr == "4_3_letterbox":
@@ -521,6 +524,14 @@ def InitAVSwitch():
 		config.av.yuvenabled = ConfigBoolean(default=True)
 	config.av.osd_alpha = ConfigSlider(default=255, increment=5, limits=(20, 255)) # Make openHDF compatible with some plugins who still use config.av.osd_alpha
 	colorformat_choices = {"cvbs": _("CVBS"), "rgb": _("RGB"), "svideo": _("S-Video")}
+	config.av.truehd_playback = ConfigSelection(choices=[
+		("off", _("Off")),
+		("ac3", _("Dolby Digital"))
+	], default="passthrough")
+	config.av.dts_playback = ConfigSelection(choices=[
+		("off", _("Off")),
+		("ac3", _("Dolby Digital"))
+	], default="passthrough")
 	# when YUV is not enabled, don't let the user select it
 	if config.av.yuvenabled.value:
 		colorformat_choices["yuv"] = _("YPbPr")
@@ -1042,6 +1053,7 @@ def InitAVSwitch():
 		choice_list = [("center", _("center")), ("wide", _("wide")), ("extrawide", _("extra wide"))]
 		config.av.surround_3d_speaker = ConfigSelection(choices=choice_list, default="center")
 		config.av.surround_3d_speaker.addNotifier(set3DSurroundSpeaker)
+
 	else:
 		config.av.surround_3d_speaker = ConfigNothing()
 
@@ -1224,6 +1236,7 @@ def InitAVSwitch():
 		can_downmix_aacplus = "downmix" in file
 	except:
 		can_downmix_aacplus = False
+
 
 	BoxInfo.setItem("CanDownmixAACPlus", can_downmix_aacplus)
 	if can_downmix_aacplus:

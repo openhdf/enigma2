@@ -1415,6 +1415,46 @@ void eTSMPEGDecoder::finishShowSinglePic()
 	}
 }
 
+RESULT eTSMPEGDecoder::blankPrimaryVideoDecoder()
+{
+	int fd = open("/dev/dvb/adapter0/video0", O_WRONLY);
+	if (fd < 0)
+	{
+		eDebug("[eTSMPEGDecoder] blankPrimaryVideoDecoder: couldn't open video device: %m");
+		return -1;
+	}
+	if (ioctl(fd, VIDEO_STOP, 1) < 0)
+		eDebug("[eTSMPEGDecoder] VIDEO_STOP failed: %m");
+	if (ioctl(fd, VIDEO_SELECT_SOURCE, VIDEO_SOURCE_DEMUX) < 0)
+		eDebug("[eTSMPEGDecoder] VIDEO_SELECT_SOURCE DEMUX failed: %m");
+	close(fd);
+	return 0;
+}
+
+void eTSMPEGDecoder::clearRadioBackground()
+{
+	/* if we ever displayed a radio background still picture and no real video pid took
+	   over since, the last decoded frame stays latched on the video plane forever
+	   (finishShowSinglePic() deliberately keeps it visible). Make sure it actually
+	   goes away once this decoder is torn down. Note: servicemp3 uses a dedicated
+	   eTSMPEGDecoder(NULL, 0) purely to inject the still picture and never calls
+	   setRadioPic(), so this must not depend on m_radio_pic being set. */
+	if (m_decoder != 0 || m_video || !m_radio_pic_shown)
+		return;
+
+	if (m_video_clip_fd >= 0)
+	{
+		if (ioctl(m_video_clip_fd, VIDEO_STOP, 1) < 0)
+			eDebug("[eTSMPEGDecoder] VIDEO_STOP failed: %m");
+		if (ioctl(m_video_clip_fd, VIDEO_SELECT_SOURCE, VIDEO_SOURCE_DEMUX) < 0)
+			eDebug("[eTSMPEGDecoder] VIDEO_SELECT_SOURCE DEMUX failed: %m");
+		close(m_video_clip_fd);
+		m_video_clip_fd = -1;
+	}
+	else
+		blankPrimaryVideoDecoder();
+}
+
 RESULT eTSMPEGDecoder::connectVideoEvent(const sigc::slot<void(struct videoEvent)> &event, ePtr<eConnection> &conn)
 {
 	conn = new eConnection(this, m_video_event.connect(event));

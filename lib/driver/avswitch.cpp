@@ -8,7 +8,20 @@
 #include <lib/base/init_num.h>
 #include <lib/base/eerror.h>
 #include <lib/base/ebase.h>
+#include <lib/base/modelinformation.h>
 #include <lib/driver/avswitch.h>
+
+const char *__MODULE__ = "eAVSwitch";
+const char *proc_hdmi_rx_monitor = "/proc/stb/hdmi-rx/0/hdmi_rx_monitor";
+const char *proc_hdmi_rx_monitor_audio = "/proc/stb/audio/hdmi_rx_monitor";
+const char *proc_policy169 = "/proc/stb/video/policy2";
+const char *proc_policy43 = "/proc/stb/video/policy";
+const char *proc_videoaspect_r = "/proc/stb/vmpeg/0/aspect";
+const char *proc_videoaspect_w = "/proc/stb/video/aspect";
+const char *proc_videomode = "/proc/stb/video/videomode";
+const char *proc_videomode_50 = "/proc/stb/video/videomode_50hz";
+const char *proc_videomode_60 = "/proc/stb/video/videomode_60hz";
+const char *proc_videomode_24 = "/proc/stb/video/videomode_24hz";
 
 eAVSwitch *eAVSwitch::instance = 0;
 
@@ -16,18 +29,34 @@ eAVSwitch::eAVSwitch()
 {
 	ASSERT(!instance);
 	instance = this;
-	m_video_mode = 0;
+	m_set_video_mode = 0;
 	m_active = false;
-	m_fp_fd = open("/dev/dbox/fp0", O_RDONLY|O_NONBLOCK);
-	if (m_fp_fd == -1)
+	m_video_resolution_observer = nullptr;
+	struct stat buffer = {};
+#ifdef HAVE_HDMIIN_DM
+	m_b_has_proc_hdmi_rx_monitor = (stat(proc_hdmi_rx_monitor, &buffer) == 0);
+#else
+	m_b_has_proc_hdmi_rx_monitor = false;
+#endif
+	eModelInformation &modelinformation = eModelInformation::getInstance();
+	m_b_has_proc_videomode_50 = (stat(proc_videomode_50, &buffer) == 0);
+	m_b_has_proc_videomode_60 = (stat(proc_videomode_60, &buffer) == 0);
+
+	m_b_hdmiin_fhd = modelinformation.getValue("hdmifhdin") == "True";
+
+	if (modelinformation.getValue("scart") == "True")
 	{
-		eDebug("[eAVSwitch] failed to open /dev/dbox/fp0 to monitor vcr scart slow blanking changed: %m");
-		m_fp_notifier=0;
-	}
-	else
-	{
-		m_fp_notifier = eSocketNotifier::create(eApp, m_fp_fd, eSocketNotifier::Read|POLLERR);
-		CONNECT(m_fp_notifier->activated, eAVSwitch::fp_event);
+		m_fp_fd = open("/dev/dbox/fp0", O_RDONLY|O_NONBLOCK);
+		if (m_fp_fd == -1)
+		{
+			eDebug("[eAVSwitch] failed to open /dev/dbox/fp0 to monitor vcr scart slow blanking changed: %m");
+			m_fp_notifier=0;
+		}
+		else
+		{
+			m_fp_notifier = eSocketNotifier::create(eApp, m_fp_fd, eSocketNotifier::Read|POLLERR);
+			CONNECT(m_fp_notifier->activated, eAVSwitch::fp_event);
+		}
 	}
 }
 
@@ -102,15 +131,249 @@ eAVSwitch *eAVSwitch::getInstance()
 
 bool eAVSwitch::haveScartSwitch()
 {
-	char tmp[255];
+	char tmp[255] = {};
 	int fd = open("/proc/stb/avs/0/input_choices", O_RDONLY);
 	if(fd < 0) {
 		eDebug("[eAVSwitch] cannot open /proc/stb/avs/0/input_choices: %m");
 		return false;
 	}
-	read(fd, tmp, 255);
+	if (read(fd, tmp, 255) < 1)
+	{
+		eDebug("[eAVSwitch] failed to read data from /proc/stb/avs/0/input_choices: %m");
+		return false;
+	}
 	close(fd);
 	return !!strstr(tmp, "scart");
+}
+
+bool eAVSwitch::isActive()
+{
+	return m_active;
+}
+
+// Get video aspect
+int eAVSwitch::getAspect(int defaultVal, int flags) const
+{
+	int value = 0;
+	int ret = CFile::parseIntHex(&value, proc_videoaspect_r, __MODULE__, flags);
+	if (ret != 0)
+	{
+		value = defaultVal;
+	}
+	else if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %d", __MODULE__, "getAspect", value);
+	return value;
+}
+
+// read the preferred video modes
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+std::string eAVSwitch::getPreferredModes(int flags) const
+{
+
+	const char *fileName = "/proc/stb/video/videomode_edid";
+	const char *fileName2 = "/proc/stb/video/videomode_preferred";
+
+	std::string result = "";
+
+	if (access(fileName, R_OK) == 0)
+	{
+		result = CFile::read(fileName, __MODULE__, flags);
+		if (!result.empty() && result[result.length() - 1] == '\n')
+		{
+			result.erase(result.length() - 1);
+		}
+	}
+
+	if (result.empty() && access(fileName2, R_OK) == 0)
+	{
+		result = CFile::read(fileName2, __MODULE__, flags);
+		if (!result.empty() && result[result.length() - 1] == '\n')
+		{
+			result.erase(result.length() - 1);
+		}
+	}
+
+	return result;
+}
+
+// readAvailableModes
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+std::string eAVSwitch::readAvailableModes(int flags) const
+{
+
+	const char *fileName = "/proc/stb/video/videomode_choices";
+	std::string result = "";
+	if (access(fileName, R_OK) == 0)
+	{
+		result = CFile::read(fileName, __MODULE__, flags);
+	}
+
+	if (!result.empty() && result[result.length() - 1] == '\n')
+	{
+		result.erase(result.length() - 1);
+	}
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "readAvailableModes", result.c_str());
+	return result;
+}
+
+// Get progressive
+bool eAVSwitch::getProgressive(int flags) const
+{
+	int value = 0;
+	CFile::parseIntHex(&value, "/proc/stb/vmpeg/0/progressive", __MODULE__, flags);
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %d", __MODULE__, "getProgressive", value);
+	return value == 1;
+}
+
+// Get screen resolution X
+// parameters defaultVal = 0
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+// @return resolution value
+int eAVSwitch::getResolutionX(int defaultVal, int flags) const
+{
+	int value;
+	int ret = CFile::parseIntHex(&value, "/proc/stb/vmpeg/0/xres", __MODULE__, flags);
+
+	if (ret != 0)
+	{
+		value = defaultVal;
+	}
+	else if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %d", __MODULE__, "getResolutionX", value);
+
+	return value;
+}
+
+// Get screen resolution Y
+// parameters defaultVal = 0
+// parameters flags bit (1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+// @return resolution value
+int eAVSwitch::getResolutionY(int defaultVal, int flags) const
+{
+
+	int value;
+	int ret = CFile::parseIntHex(&value, "/proc/stb/vmpeg/0/yres", __MODULE__, flags);
+
+	if (ret != 0)
+	{
+		value = defaultVal;
+	}
+	else if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %d", __MODULE__, "getResolutionY", value);
+	return value;
+}
+
+void eAVSwitch::setVideoResolutionObserver(void (*observer)(int, int))
+{
+	m_video_resolution_observer = observer;
+}
+
+void eAVSwitch::reportVideoResolutionState(int xres, int yres) const
+{
+	if (m_video_resolution_observer)
+		m_video_resolution_observer(xres, yres);
+}
+
+// Get FrameRate
+// parameters defaultVal
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+// @return
+int eAVSwitch::getFrameRate(int defaultVal, int flags) const
+{
+
+#ifdef DREAMBOX
+	const char *fileName = "/proc/stb/vmpeg/0/fallback_framerate";
+#else
+	const char *fileName = "/proc/stb/vmpeg/0/framerate";
+#endif
+
+	int value = 0;
+	int ret = CFile::parseInt(&value, fileName, __MODULE__, flags);
+	if (ret != 0)
+	{
+		value = defaultVal;
+	}
+	else if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %d", __MODULE__, "getFrameRate", value);
+
+	return value;
+}
+
+// Get VideoMode
+// parameters defaultVal
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+// @return
+std::string eAVSwitch::getVideoMode(const std::string &defaultVal, int flags) const
+{
+	std::string result = CFile::read(proc_videomode, __MODULE__, flags);
+	if (!result.empty() && result[result.length() - 1] == '\n')
+	{
+		result.erase(result.length() - 1);
+	}
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "getVideoMode", result.c_str());
+
+	return result;
+}
+
+// startStopHDMIIn
+
+void eAVSwitch::startStopHDMIIn(bool on, bool audio, int flags)
+{
+
+	eDebug("[%s] %s: audio:%d on:%d", __MODULE__, "startStopHDMIIn", audio, on);
+	eDebug("[eAVSwitch][startStopHDMIIn] m_b_has_proc_hdmi_rx_monitor %d", m_b_has_proc_hdmi_rx_monitor);
+	std::string state = on ? "on" : "off";
+
+	if (on)
+	{
+		m_video_mode = CFile::read(proc_videomode, __MODULE__, flags);
+		if (m_b_has_proc_videomode_50)
+			m_video_mode_50 = CFile::read(proc_videomode_50, __MODULE__, flags);
+		if (m_b_has_proc_videomode_60)
+			m_video_mode_60 = CFile::read(proc_videomode_60, __MODULE__, flags);
+
+		std::string mode = m_b_hdmiin_fhd ? "1080p" : "720p";
+
+		CFile::writeStr(proc_videomode, mode, __MODULE__, flags);
+		if (m_b_has_proc_videomode_50)
+			CFile::writeStr(proc_videomode_50, mode, __MODULE__, flags);
+		if (m_b_has_proc_videomode_60)
+			CFile::writeStr(proc_videomode_60, mode, __MODULE__, flags);
+
+		if (m_b_has_proc_hdmi_rx_monitor)
+		{
+			if (audio)
+				CFile::writeStr(proc_hdmi_rx_monitor_audio, state, __MODULE__, flags);
+			CFile::writeStr(proc_hdmi_rx_monitor, state, __MODULE__, flags);
+		}
+	}
+	else
+	{
+		if (m_b_has_proc_hdmi_rx_monitor)
+		{
+			CFile::writeStr(proc_hdmi_rx_monitor_audio, state, __MODULE__, flags);
+			CFile::writeStr(proc_hdmi_rx_monitor, state, __MODULE__, flags);
+		}
+		CFile::writeStr(proc_videomode, m_video_mode, __MODULE__, flags);
+		if (m_b_has_proc_videomode_50)
+			CFile::writeStr(proc_videomode_50, m_video_mode_50, __MODULE__, flags);
+		if (m_b_has_proc_videomode_60)
+			CFile::writeStr(proc_videomode_60, m_video_mode_60, __MODULE__, flags);
+	}
+}
+
+// disable HDMIIn / used in StartEnigma.py
+void eAVSwitch::disableHDMIIn(int flags) const
+{
+	eDebug("[eAVSwitch][disableHDMIIn] m_b_has_proc_hdmi_rx_monitor %d", m_b_has_proc_hdmi_rx_monitor);
+	if (!m_b_has_proc_hdmi_rx_monitor)
+		return;
+
+	CFile::writeStr(proc_hdmi_rx_monitor_audio, "off", __MODULE__, flags);
+	CFile::writeStr(proc_hdmi_rx_monitor, "off", __MODULE__, flags);
 }
 
 void eAVSwitch::setInput(int val)
@@ -132,13 +395,29 @@ void eAVSwitch::setInput(int val)
 		return;
 	}
 
-	write(fd, input[val], strlen(input[val]));
+	if (write(fd, input[val], strlen(input[val])) < 0)
+	{
+		eDebug("[eAVSwitch] setInput failed %m");
+	}
 	close(fd);
 }
 
-bool eAVSwitch::isActive()
+// set VideoMode --> newMode
+void eAVSwitch::setVideoMode(const std::string &newMode, int flags) const
 {
-	return m_active;
+	CFile::writeStr(proc_videomode, newMode, __MODULE__, flags);
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "setVideoMode", newMode.c_str());
+}
+
+// @brief setAspect
+// parameters newFormat (auto, 4:3, 16:9, 16:10)
+// parameters flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
+void eAVSwitch::setAspect(const std::string &newFormat, int flags) const
+{
+	CFile::writeStr(proc_videoaspect_w, newFormat, __MODULE__, flags);
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "setAspect", newFormat.c_str());
 }
 
 void eAVSwitch::setColorFormat(int format)
@@ -167,7 +446,11 @@ void eAVSwitch::setColorFormat(int format)
 		eDebug("[eAVSwitch] cannot open /proc/stb/avs/0/colorformat: %m");
 		return;
 	}
-	write(fd, fmt, strlen(fmt));
+
+	if (write(fd, fmt, strlen(fmt)) < 1)
+	{
+		eDebug("[eAVSwitch] setColorFormat failed %m");
+	}
 	close(fd);
 }
 
@@ -191,7 +474,10 @@ void eAVSwitch::setAspectRatio(int ratio)
 		return;
 	}
 //	eDebug("set aspect to %s", aspect[ratio]);
-	write(fd, aspect[ratio], strlen(aspect[ratio]));
+	if (write(fd, aspect[ratio], strlen(aspect[ratio])) < 1)
+	{
+		eDebug("[eAVSwitch] setAspectRatio failed %m");
+	}
 	close(fd);
 
 	if((fd = open("/proc/stb/video/policy", O_WRONLY)) < 0) {
@@ -199,15 +485,12 @@ void eAVSwitch::setAspectRatio(int ratio)
 		return;
 	}
 //	eDebug("set ratio to %s", policy[ratio]);
-	write(fd, policy[ratio], strlen(policy[ratio]));
+	if (write(fd, policy[ratio], strlen(policy[ratio])) < 1)
+	{
+		eDebug("[eAVSwitch] setAspectRatio policy failed %m");
+	}
 	close(fd);
 
-//	if((fd = open("/proc/stb/video/policy2", O_WRONLY)) < 0) {
-//		eDebug("cannot open /proc/stb/video/policy2");
-//		return;
-//	}
-//	write(fd, policy[ratio], strlen(policy[ratio]));
-//	close(fd);
 }
 
 void eAVSwitch::setVideomode(int mode)
@@ -215,7 +498,7 @@ void eAVSwitch::setVideomode(int mode)
 	const char *pal="pal";
 	const char *ntsc="ntsc";
 
-	if (mode == m_video_mode)
+	if (mode == m_set_video_mode)
 		return;
 
 	if (mode == 2)
@@ -231,8 +514,14 @@ void eAVSwitch::setVideomode(int mode)
 			close(fd1);
 			return;
 		}
-		write(fd1, pal, strlen(pal));
-		write(fd2, ntsc, strlen(ntsc));
+		if (write(fd1, pal, strlen(pal)) < 1)
+		{
+			eDebug("[eAVSwitch] setVideomode pal failed %m");
+		}
+		if (write(fd2, ntsc, strlen(ntsc)) < 1)
+		{
+			eDebug("[eAVSwitch] setVideomode ntsc failed %m");
+		}
 		close(fd1);
 		close(fd2);
 	}
@@ -245,10 +534,16 @@ void eAVSwitch::setVideomode(int mode)
 		}
 		switch(mode) {
 			case 0:
-				write(fd, pal, strlen(pal));
+				if (write(fd, pal, strlen(pal)) < 1)
+				{
+					eDebug("[eAVSwitch] setVideomode pal failed %m");
+				}
 				break;
 			case 1:
-				write(fd, ntsc, strlen(ntsc));
+				if (write(fd, ntsc, strlen(ntsc)) < 1)
+				{
+					eDebug("[eAVSwitch] setVideomode ntsc failed %m");
+				}
 				break;
 			default:
 				eDebug("[eAVSwitch] unknown videomode %d", mode);
@@ -256,7 +551,7 @@ void eAVSwitch::setVideomode(int mode)
 		close(fd);
 	}
 
-	m_video_mode = mode;
+	m_set_video_mode = mode;
 }
 
 void eAVSwitch::setWSS(int val) // 0 = auto, 1 = auto(4:3_off)
@@ -271,9 +566,48 @@ void eAVSwitch::setWSS(int val) // 0 = auto, 1 = auto(4:3_off)
 		"14:9_letterbox_center", "14:9_letterbox_top", "16:9_letterbox_center",
 		"16:9_letterbox_top", ">16:9_letterbox_center", "14:9_full_format"
 	};
-	write(fd, wss[val], strlen(wss[val]));
+	if (write(fd, wss[val], strlen(wss[val])) < 1)
+	{
+		eDebug("[eAVSwitch] setWSS failed %m");
+	}
 //	eDebug("set wss to %s", wss[val]);
 	close(fd);
+}
+
+// set Policy43
+void eAVSwitch::setPolicy43(const std::string &newPolicy, int flags) const
+{
+
+	CFile::writeStr(proc_policy43, newPolicy, __MODULE__, flags);
+
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "setPolicy43", newPolicy.c_str());
+}
+
+// set Policy169
+// parameters newPolicy
+void eAVSwitch::setPolicy169(const std::string &newPolicy, int flags) const
+{
+
+	CFile::writeStr(proc_policy169, newPolicy, __MODULE__, flags);
+
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: %s", __MODULE__, "setPolicy169", newPolicy.c_str());
+}
+
+// set VideoSize
+// param top, left, width, height
+void eAVSwitch::setVideoSize(int top, int left, int width, int height, int flags) const
+{
+
+	CFile::writeIntHex("/proc/stb/vmpeg/0/dst_top", top, __MODULE__, flags);
+	CFile::writeIntHex("/proc/stb/vmpeg/0/dst_left", left, __MODULE__, flags);
+	CFile::writeIntHex("/proc/stb/vmpeg/0/dst_width", width, __MODULE__, flags);
+	CFile::writeIntHex("/proc/stb/vmpeg/0/dst_height", height, __MODULE__, flags);
+	CFile::writeInt("/proc/stb/vmpeg/0/dst_apply", 1, __MODULE__, flags);
+
+	if (flags & FLAGS_DEBUG)
+		eDebug("[%s] %s: T:%d L:%d W:%d H:%d", __MODULE__, "setVideoSize", top, left, width, height);
 }
 
 //FIXME: correct "run/startlevel"
