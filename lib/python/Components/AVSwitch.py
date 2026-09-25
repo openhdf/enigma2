@@ -531,7 +531,7 @@ def InitAVSwitch():
 	config.av.dts_playback = ConfigSelection(choices=[
 		("off", _("Off")),
 		("ac3", _("Dolby Digital"))
-	], default="passthrough")
+	], default="off")
 	# when YUV is not enabled, don't let the user select it
 	if config.av.yuvenabled.value:
 		colorformat_choices["yuv"] = _("YPbPr")
