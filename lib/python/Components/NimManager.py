@@ -1938,12 +1938,10 @@ def InitNimManager(nimmgr, update_slots=[]):
 					tmp.product = ConfigSelection(choices=products_valide, default=products_valide[0])
 					sectionDict[manufacturer] = tmp
 
-			print("MATRIX")
 			section.unicableMatrix = ConfigSubDict()
 			section.unicableMatrixManufacturer = ConfigSelection(UnicableMatrixManufacturers, UnicableMatrixManufacturers[0])
 			fillUnicableConf(section.unicableMatrix, unicablematrixproducts, True)
 
-			print("LNB")
 			section.unicableLnb = ConfigSubDict()
 			section.unicableLnbManufacturer = ConfigSelection(UnicableLnbManufacturers, UnicableLnbManufacturers[0])
 			fillUnicableConf(section.unicableLnb, unicablelnbproducts, False)

@@ -36,6 +36,8 @@ public:
     RESULT playService(const eServiceReference &service);
     RESULT stopService();
     RESULT pause(int p);
+    RESULT clearPiPService(void);
+    RESULT setPiPService(const eServiceReference &service);
     SWIG_VOID(RESULT) getCurrentService(ePtr<iPlayableService> &SWIG_OUTPUT);
 
     SWIG_VOID(RESULT) recordService(const eServiceReference &ref, ePtr<iRecordableService> &SWIG_OUTPUT, bool simulate=false, RecordType type=isUnknownRecording);
@@ -84,6 +86,8 @@ public:
 /*  int connectServiceEvent(const sigc::slot<void(iPlayableService*,int)> &event, ePtr<eConnection> &connection); */
     RESULT getCurrentService(ePtr<iPlayableService> &service);
     RESULT stopService(void);
+	RESULT setPiPService(const eServiceReference &service);
+    RESULT clearPiPService(void);
 
     RESULT recordService(const eServiceReference &ref, ePtr<iRecordableService> &service, bool simulate, pNavigation::RecordType type);
     RESULT stopRecordService(ePtr<iRecordableService> &service);
@@ -96,7 +100,6 @@ public:
 
     eServiceReference m_runningServiceRef;
     eServiceReference m_runningPiPServiceRef;
-    RESULT clearPiPService(void);
     RESULT pause(int p);
     RESULT getCurrentServiceReference(eServiceReference &service);
     RESULT getCurrentPiPServiceReference(eServiceReference &service);

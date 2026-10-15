@@ -10,6 +10,7 @@ from Screens.Dish import Dishpip
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Tools import Notifications
+from Tools.BoundFunction import boundFunction
 
 MAX_X = 720
 MAX_Y = 576
@@ -55,6 +56,8 @@ class PictureInPictureZapping(Screen):
 
 
 class PictureInPicture(Screen):
+	playServiceExtensions = []
+
 	def __init__(self, session):
 		global pip_config_initialized
 		Screen.__init__(self, session)
@@ -63,6 +66,9 @@ class PictureInPicture(Screen):
 		self.dishpipActive = session.instantiateDialog(Dishpip)
 		self.currentService = None
 		self.currentServiceReference = None
+		self.is_current_sr = False
+		self.pipservice = None
+		session.nav.pnav.clearPiPService()
 
 		self.choicelist = [("standard", _("Standard"))]
 		if BoxInfo.getItem("VideoDestinationConfigurable"):
@@ -81,7 +87,8 @@ class PictureInPicture(Screen):
 		self.onLayoutFinish.append(self.LayoutFinished)
 
 	def __del__(self):
-		del self.pipservice
+		if self.pipservice:
+			del self.pipservice
 		self.setExternalPiP(False)
 		self.setSizePosMainWindow()
 		if hasattr(self, "dishpipActive") and self.dishpipActive is not None:
@@ -180,33 +187,65 @@ class PictureInPicture(Screen):
 	def getModeName(self):
 		return self.choicelist[config.av.pip_mode.index][1]
 
-	def playService(self, service):
-		if service is None:
-			return False
-		from Screens.InfoBarGenerics import streamrelay
-		ref = streamrelay.streamrelayChecker(self.resolveAlternatePipService(service))[0]
-		if ref:
-			if self.isPlayableForPipService(ref):
-				print("playing pip service", ref and ref.toString())
-			else:
-				if not config.usage.hide_zap_errors.value:
-					Notifications.AddPopup(text=_("No free tuner!"), type=MessageBox.TYPE_ERROR, timeout=5, id="ZapPipError")
-				return False
-			self.pipservice = eServiceCenter.getInstance().play(ref)
-			if self.pipservice and not self.pipservice.setTarget(1, True):
-				if hasattr(self, "dishpipActive") and self.dishpipActive is not None:
-					self.dishpipActive.startPiPService(ref)
-				self.pipservice.start()
-				self.currentService = service
-				self.currentServiceReference = ref
-				return True
-			else:
-				self.pipservice = None
-				self.currentService = None
-				self.currentServiceReference = None
-				if not config.usage.hide_zap_errors.value:
-					Notifications.AddPopup(text=_("Incorrect type service for PiP!"), type=MessageBox.TYPE_ERROR, timeout=5, id="ZapPipError")
-		return False
+	def playService(self, ref, checkParentalControl=True):
+		if ref is None:
+			self.session.nav.pnav.clearPiPService()
+			return 0
+		from Components.ParentalControl import parentalControl
+		if not checkParentalControl or parentalControl.isServicePlayable(ref, boundFunction(self.playService, checkParentalControl=False)):
+			from Screens.InfoBarGenerics import streamrelay
+			service = streamrelay.streamrelayChecker(self.resolveAlternatePipService(ref))[0]
+			for f in PictureInPicture.playServiceExtensions:
+				service = f(self, service)
+			if service:
+				if BoxInfo.getItem("CanNotDoSimultaneousTranscodeAndPIP") and StreamServiceList:
+					self.pipservice = None
+					self.currentService = None
+					self.currentServiceReference = None
+					if not config.usage.hide_zap_errors.value:
+						Tools.Notifications.AddPopup(text="PiP...\n" + _("Connected transcoding, limit - no PiP!"), type=MessageBox.TYPE_ERROR, timeout=5, id="ZapPipError")
+					return 0
+				if service.toString().startswith("4097"):
+					# Try servicemp3 first (needs a dvbvideosink with the "decoder" property).
+					# If it refuses the PiP target, change to service type 1 and try to play as type 1.
+					mp3pip = eServiceCenter.getInstance().play(service)
+					if mp3pip and not mp3pip.setTarget(1, True):
+						self.session.nav.pnav.setPiPService(service)
+						self.pipservice = mp3pip
+						self.pipservice.start()
+						self.currentService = ref
+						self.currentServiceReference = service
+						return 1
+					mp3pip = None
+					service = eServiceReference("1" + service.toString()[4:])
+				self.session.nav.pnav.setPiPService(service)
+				if not self.isPlayableForPipService(service):
+					is_sr = self.is_current_sr
+					if is_sr:
+						if self.pipservice:
+							self.pipservice.stop()
+						self.is_current_sr = False
+					if not config.usage.hide_zap_errors.value and not is_sr:
+						Tools.Notifications.AddPopup(text="PiP...\n" + _("No free tuner!"), type=MessageBox.TYPE_ERROR, timeout=5, id="ZapPipError")
+					return 0 if not is_sr else 2
+				print("[PictureInPicture] playing pip service", service and service.toString())
+				self.pipservice = eServiceCenter.getInstance().play(service)
+				if self.pipservice and not self.pipservice.setTarget(1, True):
+					if hasattr(self, "dishpipActive") and self.dishpipActive is not None:
+						self.dishpipActive.startPiPService(service)
+					self.pipservice.start()
+					self.currentService = ref
+					self.currentServiceReference = service
+					if service and service.getStreamRelay():
+						self.is_current_sr = True
+					return 1
+				else:
+					self.pipservice = None
+					self.currentService = None
+					self.currentServiceReference = None
+					if not config.usage.hide_zap_errors.value:
+						Tools.Notifications.AddPopup(text=_("Incorrect service type for PiP!"), type=MessageBox.TYPE_ERROR, timeout=5, id="ZapPipError")
+		return 0
 
 	def getCurrentService(self):
 		return self.currentService

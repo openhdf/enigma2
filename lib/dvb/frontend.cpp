@@ -926,7 +926,6 @@ int eDVBFrontend::openFrontend()
 
 int eDVBFrontend::closeFrontend(bool force, bool no_delayed)
 {
-	bool isLinked = false;
 	bool isUnicable = (m_type == feSatellite) && (m_data[SATCR] != -1);
 	eDebugNoSimulate("[eDVBFrontend] try to close frontend %d", m_dvbid);
 
@@ -937,8 +936,6 @@ int eDVBFrontend::closeFrontend(bool force, bool no_delayed)
 	while (linked_prev_ptr != -1)
 	{
 		eDVBRegisteredFrontend *linked_fe = (eDVBRegisteredFrontend*) linked_prev_ptr;
-		if (linked_fe->m_inuse)
-			isLinked = true;
 		sec_fe = linked_fe->m_frontend;
 		isUnicable = (m_type == feSatellite) && (sec_fe->m_data[SATCR] != -1);
 		linked_fe->m_frontend->getData(eDVBFrontend::LINKED_PREV_PTR, (long&)linked_prev_ptr);

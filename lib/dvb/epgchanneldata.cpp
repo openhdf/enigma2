@@ -735,7 +735,6 @@ void eEPGChannelData::readPrivateData( const uint8_t *data)
 
 
 #ifdef ENABLE_MHW_EPG
-static FILE *log_file = NULL;
 uint32_t nbr_summary;
 std::map<uint32_t, uint32_t> m_titlesID;
 
