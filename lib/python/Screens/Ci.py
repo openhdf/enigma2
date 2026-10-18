@@ -25,6 +25,10 @@ def setCIEnabled(configElement):
 	eDVBCI_UI.getInstance().setEnabled(configElement.slotid, configElement.value)
 
 
+def setCIOperatorProfileDisabled(configElement):
+	eDVBCI_UI.getInstance().setOperatorProfileDisabled(configElement.slotid, configElement.value)
+
+
 def setdvbCiDelay(configElement):
 	open(BoxInfo.getItem("CommonInterfaceCIDelay"), "w").write(configElement.value)
 
@@ -48,9 +52,10 @@ def InitCiConfig():
 			config.ci[slot].show_ci_messages = ConfigYesNo(default=True)
 			config.ci[slot].disable_operator_profile = ConfigYesNo(default=False)
 			config.ci[slot].exclude_ca0_device = ConfigYesNo(default=False)
+			config.ci[slot].disable_operator_profile.slotid = slot
+			config.ci[slot].disable_operator_profile.addNotifier(setCIOperatorProfileDisabled)
 			if BoxInfo.getItem("CI%dSupportsHighBitrates" % slot):
-				highBitrateChoices = [("normal", _("normal")), ("high", _("high"))]
-				if exists("/proc/stb/tsmux/ci%d_tsclk_choices" % slot):
+				if SystemInfo[f"CI{slot}SupportsHighBitratesChoices"]:
 					with open("/proc/stb/tsmux/ci%d_tsclk_choices" % slot) as fd:
 						choices = fd.read()
 						if "extra_high" in choices:
