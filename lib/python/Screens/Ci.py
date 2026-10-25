@@ -38,6 +38,10 @@ def setRelevantPidsRouting(configElement):
 
 
 def InitCiConfig():
+	highBitrateChoices = [
+		("normal", _("Normal")),
+		("high", _("High")),
+	]
 	config.ci = ConfigSubList()
 	config.cimisc = ConfigSubsection()
 	if BoxInfo.getItem("CommonInterface"):
@@ -55,7 +59,7 @@ def InitCiConfig():
 			config.ci[slot].disable_operator_profile.slotid = slot
 			config.ci[slot].disable_operator_profile.addNotifier(setCIOperatorProfileDisabled)
 			if BoxInfo.getItem("CI%dSupportsHighBitrates" % slot):
-				if SystemInfo[f"CI{slot}SupportsHighBitratesChoices"]:
+				if BoxInfo.getItem(f"CI{slot}SupportsHighBitratesChoices"):
 					with open("/proc/stb/tsmux/ci%d_tsclk_choices" % slot) as fd:
 						choices = fd.read()
 						if "extra_high" in choices:
