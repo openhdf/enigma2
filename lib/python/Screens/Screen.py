@@ -2,11 +2,13 @@ from enigma import eRCInput, eTimer, eWindow, getDesktop
 
 from Components.config import config
 from Components.GUIComponent import GUIComponent
+from Components.Pixmap import Pixmap
 from Components.Sources.Source import Source
 from Components.Sources.StaticText import StaticText
 from skin import GUI_SKIN_ID, applyAllAttributes
 from Tools.CList import CList
 
+from Tools.Directories import SCOPE_GUISKIN, resolveFilename
 
 # The lines marked DEBUG: are proposals for further fixes or improvements.
 # Other commented out code is historic and should probably be deleted if it is not going to be used.
@@ -47,6 +49,7 @@ class Screen(dict):
 		self.summaries = CList()
 		self["Title"] = StaticText()
 		self["ScreenPath"] = StaticText()
+		self["title"] = StaticText()  # DEBUG: Hack to support for some summary screens.
 		self.screenPath = ""  # This is the current screen path without the title.
 		self.screenTitle = ""  # This is the current screen title without the path.
 
@@ -172,11 +175,23 @@ class Screen(dict):
 			screenTitle = title
 		self["ScreenPath"].text = screenPath
 		self["Title"].text = screenTitle
+		self["title"].text = self.screenTitle  # DEBUG: Hack to support for some summary screens.
 
 	def getTitle(self):
 		return self.screenTitle
 
 	title = property(getTitle, setTitle)
+
+	def getImage(self):
+		return self.screenImage
+
+	def setImage(self, image, source=None):
+		self.screenImage = None
+		if image and (images := {"menu": menus, "setup": setups}.get(source, screens)):
+			if (x := images.get(image, images.get("default", ""))) and isfile(x := resolveFilename(SCOPE_GUISKIN, x)):
+				self.screenImage = x
+				if self.screenImage and "Image" not in self:
+					self["Image"] = Pixmap()
 
 	def setFocus(self, o):
 		self.instance.setFocus(o.instance)
