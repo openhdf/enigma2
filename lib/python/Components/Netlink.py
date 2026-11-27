@@ -4,7 +4,7 @@
 import socket
 
 
-class NetlinkSocket(socket):
+class NetlinkSocket(socket.socket):
 	def __init__(self):
 		NETLINK_KOBJECT_UEVENT = 15  # hasn't landed in socket yet, see linux/netlink.h
 		socket.socket.__init__(self, socket.AF_NETLINK, socket.SOCK_DGRAM, NETLINK_KOBJECT_UEVENT)
@@ -14,25 +14,29 @@ class NetlinkSocket(socket):
 		self.bind((0, -1))
 
 	def parse(self):
-		data = self.recv(512).decode("utf-8", "ignore")
-		event = {}
-		for item in data.split('\x00'):
-			if not item:
-				# terminator
-				yield event
-				event = {}
-			else:
-				try:
-					k, v = item.split('=', 1)
-					event[k] = v
-				except:
-					event[None] = item
+		data = self.recv(512)
+		if isinstance(data, bytes) and not data.startswith(b"libudev"):
+			data = data.decode("utf-8", "ignore")
+			data = [x for x in data.split("\x00") if x] + [""]  # avoid empty strings in the output except the final one
+			event = {}
+			for item in data:
+				if not item:
+					# terminator
+					print(f"[netlink][parse] yield event:{event}, reset")
+					yield event
+					event = {}
+				else:
+					try:
+						k, v = item.split("=", 1)
+						event[k] = v
+					except:
+						event[None] = item
 
 
 # Quick unit test (you can run this on any Linux machine)
 if __name__ == '__main__':
 	nls = NetlinkSocket()
 	print("socket no:", nls.fileno())
-	while True:
+	while 1:
 		for item in nls.parse():
 			print(repr(item))

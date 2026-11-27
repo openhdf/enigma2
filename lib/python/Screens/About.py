@@ -25,11 +25,15 @@ from Components.ScrollLabel import ScrollLabel
 from Components.Sources.StaticText import StaticText
 from Components.SystemInfo import BoxInfo
 from Screens.Screen import Screen
-from Tools.Directories import fileCheck
+from Tools.Directories import fileCheck, fileReadLine, fileReadLines, isPluginInstalled
+
 from Tools.StbHardware import getFPVersion
 
 SIGN = '°' if PY3 else str('\xc2\xb0')
 
+
+def getVersionFromOpkg(fileName):
+	return next((line[9:].split("+")[0] for line in (fileReadLines(f"/var/lib/opkg/info/{fileName}.control") or []) if line.startswith("Version:")), _("Not Installed"))
 
 def find_rootfssubdir(file):
 	startup_content = read_startup("/boot/" + file)
@@ -316,7 +320,7 @@ class About(Screen):
 				AboutText += _("Flashed:\t\t%s") % MyFlashDate + "\n"
 				#AboutText += _("Flashed:\tMultiboot active\n")
 		else:
-			AboutText += _("Flashed:\t\t%s\n") % about.getFlashDateString()
+			AboutText += _("Flashed:\t\t%s\n\n") % about.getFlashDateString()
 
 		string = getDriverDate()
 		year = string[0:4]
@@ -330,10 +334,17 @@ class About(Screen):
 		AboutText += _("GStreamer:\t\t%s") % about.getGStreamerVersionString() + "\n"
 		AboutText += _("Python:\t\t%s\n") % about.getPythonVersionString()
 		if eDVBCSAEngine.isAvailable():
-			AboutText += _("Libdvbcsa version:\t%s\n") % (eDVBCSAEngine.getLibraryVersion())
+			AboutText += _("Libdvbcsa version:\t\t%s\n") % (eDVBCSAEngine.getLibraryVersion())
 		if fileReadLine("/sys/module/dmxcsa/initstate") == "live":
 			dmxcsaVersion = fileReadLine("/sys/module/dmxcsa/version")
-			AboutText += _("Software descrambling:\t%s\n") % (f"{_('Available')}, dmxcsa {dmxcsaVersion}" if dmxcsaVersion else _("Available"))
+			AboutText += _("Software descrambling:\t\t%s\n") % (f"DmxCSA {dmxcsaVersion}" if dmxcsaVersion else _("No -check dmxcsa installation and Oscam status"))
+		AboutText += _("OpenSSL version:\t%s\n") % getVersionFromOpkg("openssl")
+		if BoxInfo.getItem("rust"):
+			AboutText += _("Rust version:\t\t%s\n") % str(BoxInfo.getItem("rust"))
+		if BoxInfo.getItem("upx"):
+			AboutText += _("UPX version:\t\t%s\n") % str(BoxInfo.getItem("upx"))
+		if isPluginInstalled("ServiceApp") and config.plugins.serviceapp.servicemp3.replace.value:
+			AboutText += _("4097 iptv player:\t\t%s\n\n") % config.plugins.serviceapp.servicemp3.player.value
 		AboutText += _("Free Flash:\t\t%s\n") % freeflash()
 		AboutText += _("Skin:\t\t%s (%s x %s)\n") % (config.skin.primary_skin.value.split('/')[0], getDesktop(0).size().width(), getDesktop(0).size().height())
 		AboutText += _("Last update:\t\t%s") % getEnigmaVersionString() + " to Build #" + getImageBuild() + "\n"
