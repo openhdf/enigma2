@@ -20,6 +20,7 @@ from Components.config import (ConfigBoolean, ConfigClock, ConfigInteger,
                                ConfigSubsection, ConfigText, ConfigYesNo,
                                NoSave, config)
 from Components.Harddisk import harddiskmanager
+from Components.config import config, ConfigBoolean, ConfigDictionarySet, ConfigDirectory, ConfigInteger, ConfigIP, ConfigLocations, ConfigNumber, ConfigPassword, ConfigSelection, ConfigSelectionNumber, ConfigSet, ConfigSubsection, ConfigText, ConfigYesNo, NoSave
 from Components.NimManager import nimmanager
 from Components.ServiceList import refreshServiceList
 from Components.SystemInfo import BoxInfo
@@ -27,7 +28,7 @@ from keyids import KEYIDS
 from Tools.Directories import (SCOPE_HDD, SCOPE_TIMESHIFT,
                                defaultRecordingLocation, fileCheck,
                                fileContains, fileExists, isPluginInstalled,
-                               resolveFilename)
+                               resolveFilename, fileWriteLine, resolveFilename)
 from Tools.HardwareInfo import HardwareInfo
 
 
@@ -1689,6 +1690,31 @@ def InitUsageConfig():
 		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
 	)
 
+	# SoftCSA (libdvbcsa in enigma2) and DmxCSA (the dmxcsa kernel module) both
+	# descramble CSA-ALT services. Only one of them may be active; both may be off.
+	# Either takes effect after an enigma2 restart.
+	config.misc.dmxcsa = ConfigSubsection()
+	config.misc.dmxcsa.enabled = ConfigBoolean(default=False, descriptions={False: _("Disabled"), True: _("Enabled")})
+
+	def softCSAChanged(configElement):
+		if configElement.value and config.misc.dmxcsa.enabled.value:
+			config.misc.dmxcsa.enabled.value = False
+
+	def dmxCSAChanged(configElement):
+		if configElement.value and config.misc.softcsa.enabled.value:
+			config.misc.softcsa.enabled.value = False
+
+	config.misc.softcsa.enabled.addNotifier(softCSAChanged, initial_call=False)
+	config.misc.dmxcsa.enabled.addNotifier(dmxCSAChanged, initial_call=False)
+	if BoxInfo.getItem("HasDmxCSA"):
+		# The module is loaded at boot with descrambling on: switch it to the setting
+		# before the first service starts. DmxCSA wins over a hand-edited "both on".
+		fileWriteLine("/sys/module/dmxcsa/parameters/enabled", "1" if config.misc.dmxcsa.enabled.value else "0")
+
+	config.misc.softcam_streamrelay_url = ConfigIP(default=[127, 0, 0, 1], auto_jump=True)
+	config.misc.softcam_streamrelay_port = ConfigInteger(default=17999, limits=(1, 65535))
+	config.misc.softcam_streamrelay_delay = ConfigSelectionNumber(min=0, max=2000, stepwidth=50, default=100, wraparound=True)
+
 	config.cccaminfo = ConfigSubsection()
 	config.cccaminfo.showInExtensions = ConfigYesNo(default=False)
 	config.cccaminfo.serverNameLength = ConfigSelectionNumber(min=10, max=100, stepwidth=1, default=22, wraparound=True)
@@ -1744,9 +1770,6 @@ def InitUsageConfig():
 	config.usage.settingsoverlan_webradiofs = ConfigYesNo(default=True)
 	config.usage.settingsoverlan_mp = ConfigYesNo(default=True)
 	config.usage.settingsoverlan_m3u = ConfigYesNo(default=True)
-	config.misc.softcam_streamrelay_url = ConfigIP(default=[127, 0, 0, 1], auto_jump=True)
-	config.misc.softcam_streamrelay_port = ConfigInteger(default=17999, limits=(0, 65535))
-	config.misc.softcam_streamrelay_delay = ConfigSelectionNumber(min=0, max=3000, stepwidth=50, default=400, wraparound=True)
 
 
 def calcFrontendPriorityIntval(config_priority, config_priority_multiselect, config_priority_strictly):
