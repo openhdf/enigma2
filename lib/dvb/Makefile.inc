@@ -10,6 +10,7 @@ dvb_libenigma_dvb_a_SOURCES = \
 	dvb/csasession.cpp \
 	dvb/cwhandler.cpp \
 	dvb/db.cpp \
+	dvb/dmxcsastatus.cpp \
 	dvb/decoder.cpp \
 	dvb/demux.cpp \
 	dvb/dvb.cpp \
@@ -60,6 +61,7 @@ dvbinclude_HEADERS = \
 	dvb/csasession.h \
 	dvb/cwhandler.h \
 	dvb/db.h \
+	dvb/dmxcsastatus.h \
 	dvb/decoder.h \
 	dvb/demux.h \
 	dvb/dvb.h \

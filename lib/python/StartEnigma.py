@@ -621,6 +621,9 @@ def runScreenTest():
 	profile("Init:Trashcan")
 	import Tools.Trashcan
 	Tools.Trashcan.init(session)
+	CiHandler.setSession(session)
+	from Components.SoftCSANotify import initSoftCSANotify
+	initSoftCSANotify(session)
 
 	profile("Init:AutoVideoMode")
 	import Screens.VideoMode
