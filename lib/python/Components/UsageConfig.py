@@ -1666,7 +1666,7 @@ def InitUsageConfig():
 	config.oscaminfo.intervall = ConfigSelectionNumber(min=1, max=600, stepwidth=1, default=10, wraparound=True)
 	BoxInfo.setItem("OScamInstalled", False)
 	config.misc.softcsa = ConfigSubsection()
-	config.misc.softcsa.enabled = ConfigBoolean(default=True, descriptions={False: _("Disabled"), True: _("Enabled")})
+	config.misc.softcsa.enabled = ConfigYesNo(default=True)
 	config.misc.softcsa.decoderRelease = ConfigSelection(default=0, choices=[
 			(0, _("Quick")),
 			(1, _("Normal")),
