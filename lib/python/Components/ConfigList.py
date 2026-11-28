@@ -13,6 +13,8 @@ from Components.GUIComponent import GUIComponent
 from Screens.ChoiceBox import ChoiceBox
 from Screens.MessageBox import MessageBox
 from skin import parameters
+from Screens.Standby import TryQuitMainloop
+from Screens.VirtualKeyBoard import VirtualKeyBoard
 
 
 class ConfigList(GUIComponent):
@@ -179,6 +181,8 @@ class ConfigListScreen:
 		self["VirtualKB"].setEnabled(False)
 
 		self["config"] = ConfigList(list, session=session)
+		self.onSave = []
+		self.manipulatedItems = []  # keep track of all manipulated items including ones that have been removed from self["config"].list (currently used by Setup.py)
 
 		if on_change is not None:
 			self.__changed = on_change
@@ -301,34 +305,45 @@ class ConfigListScreen:
 			self["config"].invalidateCurrent()
 			self.__changed()
 
-	def saveAll(self):
-		restartgui = False
-		for x in self["config"].list:
-			if len(x) > 1:
-				if x[1].isChanged():
-					if x[0] == _('Show on Display'):
-						restartgui = True
-				x[1].save()
-		configfile.save()
-		self.doRestartGui(restartgui)
+	def keySave(self):
+		for notifier in self.onSave:
+			notifier()
+		# A config element can say that its pending change needs a full reboot rather
+		# than a GUI restart: element.needsReboot(element) returns True for that change.
+		reboot = any(len(item) > 1 and item[1].isChanged() and callable(getattr(item[1], "needsReboot", None)) and item[1].needsReboot(item[1]) for item in set(self["config"].list + self.manipulatedItems))
+		if self.saveAll() or reboot:
+			if reboot:
+				self.session.openWithCallback(self.rebootConfirm, MessageBox, _("A full reboot is needed for this change. Reboot now?"), default=True, type=MessageBox.TYPE_YESNO)
+			else:
+				self.session.openWithCallback(self.restartConfirm, MessageBox, _("Restart GUI now?"), default=True, type=MessageBox.TYPE_YESNO)
+		else:
+			self.close()
 
-	def doRestartGui(self, restart):
-		if restart:
-			self.session.openWithCallback(self.ExecuteRestart, MessageBox, _("Restart GUI now?"), MessageBox.TYPE_YESNO)
-
-	def ExecuteRestart(self, result):
+	def restartConfirm(self, result):
 		if result:
-			quitMainloop(3)
+			self.session.open(TryQuitMainloop, retvalue=3)
+			self.close()
+
+	def rebootConfirm(self, result):
+		if result:
+			self.session.open(TryQuitMainloop, retvalue=2)
+			self.close()
+
+	def saveAll(self):
+		restart = False
+		for item in set(self["config"].list + self.manipulatedItems):
+			if len(item) > 1:
+				if item[0].endswith("*") and item[1].isChanged():
+					restart = True
+				item[1].save()
+		configfile.save()
+		return restart
+
+
 
 	# Allow ConfigList screens to be used from Wizards
 	def run(self):
 		self.keySave()
-
-	# keySave and keyCancel are just provided in case you need them.
-	# you have to call them by yourself.
-	def keySave(self):
-		self.saveAll()
-		self.close()
 
 	def cancelConfirm(self, result):
 		if not result:

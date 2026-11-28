@@ -79,12 +79,20 @@ class Setup(ConfigListScreen, Screen, HelpableScreen):
 				"menu": self.closeRecursive,
 			}, -2)
 		self.createSetup()
-		self["config"].onSelectionChanged.append(self.selectionChanged)
-		self.onLayoutFinish.append(self.layoutFinished)
+		if self.layoutFinished not in self.onLayoutFinish:
+			self.onLayoutFinish.append(self.layoutFinished)
+		if self.selectionChanged not in self["config"].onSelectionChanged:
+			self["config"].onSelectionChanged.append(self.selectionChanged)
 
 	def changedEntry(self):
-		if isinstance(self["config"].getCurrent()[1], (ConfigBoolean, ConfigSelection)):
+		current = self["config"].getCurrent()
+		if current[1].isChanged():
+			self.manipulatedItems.append(current)  # keep track of all manipulated items including ones that have been removed from self["config"].list
+		elif current in self.manipulatedItems:
+			self.manipulatedItems.remove(current)
+		if isinstance(current[1], (ConfigBoolean, ConfigSelection)):
 			self.createSetup()
+		ConfigListScreen.changedEntry(self)  # force summary update immediately, not just on select/deselect
 
 	def createSetup(self, appendItems=None, prependItems=None):
 		oldList = self.list
