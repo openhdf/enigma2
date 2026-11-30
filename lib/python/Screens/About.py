@@ -334,9 +334,9 @@ class About(Screen):
 		AboutText += _("GStreamer:\t\t%s") % about.getGStreamerVersionString() + "\n"
 		AboutText += _("Python:\t\t%s\n") % about.getPythonVersionString()
 		if eDVBCSAEngine.isAvailable():
-			AboutText += _("Libdvbcsa version:\t\t%s\n") % (eDVBCSAEngine.getLibraryVersion())
+			AboutText += _("Libdvbcsa version:\t%s\n") % (eDVBCSAEngine.getLibraryVersion())
 		if fileReadLine("/sys/module/dmxcsa/initstate") == "live":
-			dmxcsaVersion = fileReadLine("/sys/module/dmxcsa/version")
+			dmxcsaVersion = fileReadLine("/sys/module/dmxcsa/version").title().replace("-", " ")
 			AboutText += _("Software descrambling:\t\t%s\n") % (f"DmxCSA {dmxcsaVersion}" if dmxcsaVersion else _("No -check dmxcsa installation and Oscam status"))
 		AboutText += _("OpenSSL version:\t%s\n") % getVersionFromOpkg("openssl")
 		if BoxInfo.getItem("rust"):
