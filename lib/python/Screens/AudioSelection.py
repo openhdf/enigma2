@@ -1,6 +1,6 @@
 
 from boxbranding import getBoxType
-from enigma import eSize, eTimer, iPlayableService
+from enigma import eSize, eTimer, iPlayableService, eServiceReference
 
 from Components.ActionMap import NumberActionMap
 from Components.config import (ConfigNothing, ConfigOnOff, ConfigSelection,
@@ -18,7 +18,9 @@ from Screens.InputBox import PinInput
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.Setup import Setup, getConfigMenuItem
+from Tools.Directories import resolveFilename, SCOPE_GUISKIN 
 from Tools.ISO639 import LanguageCodes
+from Tools.LoadPixmap import LoadPixmap
 
 FOCUS_CONFIG, FOCUS_STREAMS = range(2)
 [PAGE_AUDIO, PAGE_SUBTITLES] = ["audio", "subtitles"]
@@ -447,7 +449,10 @@ class AudioSelection(ConfigListScreen, Screen):
 	def changeAudio(self, audio):
 		track = int(audio)
 		if isinstance(track, int):
-			if self.session.nav.getCurrentService().audioTracks().getNumberOfTracks() > track:
+			service = self.session.nav.getCurrentService()
+			ref = self.session.nav.getCurrentServiceReferenceOriginal()
+			ref = ref and eServiceReference(ref)
+			if service.audioTracks().getNumberOfTracks() > track:
 				self.audioTracks.selectTrack(track)
 				if isIPTV(ref):
 					self.saveAVDict()
@@ -550,6 +555,8 @@ class AudioSelection(ConfigListScreen, Screen):
 	def keyOk(self):
 		if self.focus == FOCUS_STREAMS and self["streams"].list:
 			cur = self["streams"].getCurrent()
+			ref = self.session.nav.getCurrentServiceReferenceOriginal()
+			ref = ref and eServiceReference(ref)
 			if self.settings.menupage.value == PAGE_AUDIO and cur[0] is not None:
 				self.changeAudio(cur[0])
 				self.__updatedInfo()

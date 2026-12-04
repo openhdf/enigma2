@@ -47,6 +47,7 @@ class Navigation:
 		self.currentlyPlayingServiceReference = None
 		self.currentlyPlayingServiceOrGroup = None
 		self.currentlyPlayingService = None
+		self.originalPlayingServiceReference = None
 
 		Screens.Standby.TVstate()
 		self.skipWakeup = False
@@ -293,6 +294,10 @@ class Navigation:
 			print("[Navigation] ignore request to play already running service(1)")
 			return 1
 		print("playing", ref and ref.toString())
+
+		self.currentlyPlayingServiceReference = ref
+		self.currentlyPlayingServiceOrGroup = ref
+		self.originalPlayingServiceReference = ref
 		if os_path.exists("/proc/stb/lcd/symbol_signal") and config.lcd.mode.value == '1':
 			try:
 				if "0:0:0:0:0:0:0:0:0" not in ref.toString():
@@ -458,6 +463,9 @@ class Navigation:
 			from Screens.InfoBarGenerics import setResumePoint
 			setResumePoint(MoviePlayer.instance.session)
 			MoviePlayerInstance.close()
+
+	def getCurrentServiceReferenceOriginal(self):
+		return self.originalPlayingServiceReference or self.currentlyPlayingServiceOrGroup
 
 	def recordService(self, ref, simulate=False, type=pNavigation.isUnknownRecording):
 		service = None

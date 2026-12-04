@@ -17,7 +17,6 @@ def setOnSaveCallback(setup, callback):
 	setupOnSave[setup] = callback
 
 
->>>>>>> 01e5171b9c ([config] add setupOnSave callback handler)
 # ConfigElement, the base class of all ConfigElements.
 
 # it stores:
