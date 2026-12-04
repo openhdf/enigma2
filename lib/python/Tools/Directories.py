@@ -281,8 +281,7 @@ def fileWriteLines(filename, lines, source=DEFAULT_MODULE_NAME, debug=False):
 	try:
 		with open(filename, "w") as fd:
 			if isinstance(lines, list):
-				lines.append("")
-				lines = "\n".join(lines)
+				lines = "\n".join(lines + [""])  # without changing the list of the caller
 			fd.write(lines)
 		msg = "Wrote"
 		result = 1
