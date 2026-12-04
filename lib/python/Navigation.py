@@ -27,6 +27,8 @@ from Screens.InfoBarGenerics import streamrelay
 
 class Navigation:
 	playServiceExtensions = []
+	recordServiceExtensions = []
+
 	def __init__(self, wakeupData=None):
 		if NavigationInstance.instance is not None:
 			raise NavigationInstance.instance
@@ -466,8 +468,10 @@ class Navigation:
 		if ref:
 			if ref.flags & eServiceReference.isGroup:
 				ref = getBestPlayableServiceReference(ref, eServiceReference(), simulate)
-			ref = streamrelay.streamrelayChecker(ref)
-			service = ref and self.pnav and self.pnav.recordService(ref, simulate, type)
+			ref = streamrelay.streamrelayChecker(ref)[0]
+			for f in Navigation.recordServiceExtensions:
+				ref = f(self, ref)
+			service = ref and self.pnav and self.pnav.recordService(ref, simulate)
 			if service is None:
 				print("record returned non-zero")
 		return service
