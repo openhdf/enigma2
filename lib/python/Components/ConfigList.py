@@ -118,7 +118,8 @@ class ConfigList(GUIComponent):
 	def isChanged(self):
 		is_changed = False
 		for x in self.list:
-			is_changed |= x[1].isChanged()
+			if len(x) > 1:
+				is_changed |= x[1].isChanged()
 
 		return is_changed
 
@@ -352,7 +353,8 @@ class ConfigListScreen:
 			return
 
 		for x in self["config"].list:
-			x[1].cancel()
+			if len(x) > 1:
+				x[1].cancel()
 		self.close()
 
 	def closeMenuList(self, recursive=False):
