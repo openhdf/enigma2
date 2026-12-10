@@ -141,7 +141,7 @@ public:
 private:
 	void subtitle_process_line(subtitle_region *region, subtitle_region_object *object, int line, uint8_t *data, int len);
 	int subtitle_process_pixel_data(subtitle_region *region, subtitle_region_object *object, int *linenr, int *linep, uint8_t *data);
-	int subtitle_process_segment(uint8_t *segment, bool isBufferProcess=false);
+	int subtitle_process_segment(uint8_t *segment, size_t available, bool isBufferProcess=false);
 	void subtitle_process_pes(uint8_t *buffer, int len);
 	void subtitle_redraw_all();
 	void subtitle_reset();

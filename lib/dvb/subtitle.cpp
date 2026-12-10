@@ -257,8 +257,10 @@ int eDVBSubtitleParser::subtitle_process_pixel_data(subtitle_region *region, sub
 	return 0;
 }
 
-int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment, bool isBufferProcess)
+int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment, size_t available, bool isBufferProcess)
 {
+	if (!segment || available < 6)
+		return -1;
 	int segment_type, page_id, segment_length, processed_length;
 	if (*segment++ !=  DVB_SUB_SYNC_BYTE)
 	{
@@ -270,6 +272,8 @@ int eDVBSubtitleParser::subtitle_process_segment(uint8_t *segment, bool isBuffer
 	page_id |= *segment++;
 	segment_length  = *segment++ << 8;
 	segment_length |= *segment++;
+	if ((size_t)segment_length > available - 6)
+		return -1;
 	if (segment_type == DVB_SUB_SEGMENT_STUFFING)
 		return segment_length + 6;
 	if (page_id != m_composition_page_id && page_id != m_ancillary_page_id && !isBufferProcess)
@@ -792,7 +796,7 @@ void eDVBSubtitleParser::subtitle_process_pes(uint8_t *pkt, int len)
 
 		while (len && *pkt == DVB_SUB_SYNC_BYTE)
 		{
-			int l = subtitle_process_segment(pkt);
+			int l = subtitle_process_segment(pkt, len);
 			if (l < 0)
 				break;
 			pkt += l;
@@ -806,6 +810,8 @@ void eDVBSubtitleParser::subtitle_process_pes(uint8_t *pkt, int len)
 
 void eDVBSubtitleParser::processBuffer(uint8_t *data, size_t len, pts_t pts)
 {
+	if (!data || len < 2)
+		return;
 	m_show_time = pts;
 
 	if (*data != 0x20) {
@@ -820,7 +826,7 @@ void eDVBSubtitleParser::processBuffer(uint8_t *data, size_t len, pts_t pts)
 	m_seen_eod = false;
 	while (len && *data == DVB_SUB_SYNC_BYTE)
 	{
-		int l = subtitle_process_segment(data, true);
+		int l = subtitle_process_segment(data, len, true);
 		if (l < 0)
 			break;
 		data += l;

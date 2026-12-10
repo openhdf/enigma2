@@ -140,6 +140,7 @@ bool eAVSwitch::haveScartSwitch()
 	if (read(fd, tmp, 255) < 1)
 	{
 		eDebug("[eAVSwitch] failed to read data from /proc/stb/avs/0/input_choices: %m");
+		close(fd);
 		return false;
 	}
 	close(fd);
@@ -308,10 +309,13 @@ int eAVSwitch::getFrameRate(int defaultVal, int flags) const
 std::string eAVSwitch::getVideoMode(const std::string &defaultVal, int flags) const
 {
 	std::string result = CFile::read(proc_videomode, __MODULE__, flags);
-	if (!result.empty() && result[result.length() - 1] == '\n')
-	{
-		result.erase(result.length() - 1);
-	}
+
+	while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
+		result.pop_back();
+
+	if (result.empty())
+		result = defaultVal;
+
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: %s", __MODULE__, "getVideoMode", result.c_str());
 

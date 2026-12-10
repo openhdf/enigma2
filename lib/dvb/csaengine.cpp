@@ -396,6 +396,7 @@ static uint64_t csaMonotonicUs()
  * it would freeze the zap for the length of the ceiling. */
 bool eDVBCSAEngine::holdPlayback() const
 {
+	std::lock_guard<std::mutex> lock(m_lock);
 	return (m_parity[0].live && m_parity[0].run_dead)
 		|| (m_parity[1].live && m_parity[1].run_dead);
 }
@@ -496,8 +497,6 @@ void eDVBCSAEngine::probePeriodKey(int parity, const unsigned char* pkt, int off
 	bool bad = false;
 
 	{
-		std::lock_guard<std::mutex> lock(m_lock);
-
 		if (!st.probe_armed || !st.live)
 			return;
 
@@ -604,6 +603,8 @@ void eDVBCSAEngine::descramble(unsigned char* packets, int len)
 		return;
 	if (m_batch_even.empty() || m_batch_odd.empty())
 		return;
+	std::lock_guard<std::mutex> state_lock(m_lock);
+
 
 	int i        = 0;
 	int even_cnt = 0;
@@ -653,7 +654,6 @@ void eDVBCSAEngine::descramble(unsigned char* packets, int len)
 
 			if (++m_turn_count >= PERIOD_MIN_PACKETS)
 			{
-				std::lock_guard<std::mutex> lock(m_lock);
 
 				// Flush before the word changes.
 				if (cnt > 0)
@@ -705,7 +705,6 @@ void eDVBCSAEngine::descramble(unsigned char* packets, int len)
 
 		if (cnt == m_batch_size)
 		{
-			std::lock_guard<std::mutex> lock(m_lock);
 			batch[cnt].data = nullptr;
 			g_csa_api.decrypt(st.key, batch, 184);
 			CSA_LOG("[eDVBCSAEngine] decrypt %s batch (%d)", even ? "even" : "odd", m_batch_size);
@@ -717,8 +716,6 @@ void eDVBCSAEngine::descramble(unsigned char* packets, int len)
 
 	if (even_cnt > 0 || odd_cnt > 0)
 	{
-		std::lock_guard<std::mutex> lock(m_lock);
-
 		if (even_cnt > 0)
 		{
 			pcks_even[even_cnt].data = NULL;

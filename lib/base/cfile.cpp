@@ -164,15 +164,18 @@ int CFile::writeInt(const char *fileName, int value, const char *moduleName, int
 int CFile::writeStr(const char *fileName, const std::string &value, const char *moduleName, int flags)
 {
 	CFile f(fileName, "w");
-	if (f)
+	if (!f)
 	{
-		int ret = fprintf(f, "%s", value.c_str());
-		if (ret < 0 && !(flags & CFILE_FLAGS_SUPPRESS_READWRITE_ERROR))
-			eDebugErrorWriteFile(moduleName, fileName);
+		if (!(flags & CFILE_FLAGS_SUPPRESS_NOT_EXISTS))
+			eDebugErrorOpenFile(moduleName, fileName);
+		return -1;
 	}
-	else if (!(flags & CFILE_FLAGS_SUPPRESS_NOT_EXISTS))
-		eDebugErrorOpenFile(moduleName, fileName);
-	return 0;
+
+	int ret = fprintf(f, "%s", value.c_str());
+	if (ret < 0 && !(flags & CFILE_FLAGS_SUPPRESS_READWRITE_ERROR))
+		eDebugErrorWriteFile(moduleName, fileName);
+
+	return ret < 0 ? -1 : 0;
 }
 
 int CFile::write(const char *fileName, const char *value, const char *moduleName, int flags)

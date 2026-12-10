@@ -115,7 +115,7 @@ private:
 
 	ParityState m_parity[2];  // [0] = even
 	// Covers the registers and the state above, a decrypt included
-	std::mutex m_lock;
+	mutable std::mutex m_lock;
 	std::atomic<bool> m_cw_seen[2]{};  // A word was accepted, read lock-free
 	int m_cur_parity{-1};  // Parity of the period the output is in
 	int m_turning{-1};     // Parity the packets may be turning to
