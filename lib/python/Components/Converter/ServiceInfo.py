@@ -1,7 +1,7 @@
 
 from os import path as os_path
 
-from enigma import eServiceReference, iPlayableService, iServiceInformation
+from enigma import eAVSwitch, eServiceReference, iPlayableService, iServiceInformation
 
 from Components.Converter.Converter import Converter
 from Components.Converter.Poll import Poll
@@ -233,9 +233,11 @@ def getProgressive(info):
 def getProgressiveStr(info):
 	return "p" if eAVSwitch.getInstance().getProgressive() else "i"
 
-	for orig, repl in REPLACEMENTS:
-		description = description.replace(orig, repl)
-	return description
+# Event sets shared by many types.
+EVENTS_INFO = (iPlayableService.evUpdatedInfo, iPlayableService.evStart)
+EVENTS_SIZE_INFO = (iPlayableService.evVideoSizeChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)
+EVENTS_GAMMA_INFO = (iPlayableService.evVideoGammaChanged, iPlayableService.evUpdatedInfo, iPlayableService.evStart)
+EVENTS_PROGRAM_INFO = (iPlayableService.evUpdatedInfo, iPlayableService.evNewProgramInfo)
 
 class ServiceInfo(Poll, Converter):
 	HAS_TELETEXT = 1
@@ -264,29 +266,216 @@ class ServiceInfo(Poll, Converter):
 	IS_STREAM = 24
 	IS_SD = 25
 	IS_HD = 26
-	IS_1080 = 27
-	IS_720 = 28
-	IS_576 = 29
-	IS_480 = 30
-	IS_4K = 31
-	IS_IPSTREAM = 32
-	IS_SDR = 33
-	IS_HDR = 34
-	IS_HDR10 = 35
-	IS_HLG = 36
-	IS_HDHDR = 37
-	FREQ_INFO = 38
-	PROGRESSIVE = 39
-	VIDEO_INFO = 40
-	IS_SOFTCSA = 44
-	IS_STREAM_RELAY = 45
-	IS_AUDIO_CODEC = 46
-	IS_AUDIO_CHANNEL = 47
-	AUDIO_CHANNELS = 48
-	AUDIO_CODEC = 49
-	AUDIO_CODEC_ICON = 50
-	AUDIO_CODEC_CHANNELS = 51
+	IS_4K = 27
+	IS_1080 = 28
+	IS_720 = 29
+	IS_576 = 30
+	IS_480 = 31
+	IS_VIDEO_RESOLUTION_ICON = 32
+	IS_DVBS = 33
+	IS_DVBS2 = 34
+	IS_DVBS2X = 35
+	IS_DVBC = 36
+	IS_DVBT = 37
+	IS_DVBT2 = 38
+	IS_ATSC = 39
+	FREQ_INFO = 40
+	PROGRESSIVE = 41
+	VIDEO_INFO = 42
+	IS_SD_AND_WIDESCREEN = 43
+	IS_SD_AND_NOT_WIDESCREEN = 44
+	IS_SDR = 45
+	IS_HDR = 46
+	IS_HDR10 = 47
+	IS_HLG = 48
+	IS_VIDEO_GAMMA_ICON = 49
+	IS_VIDEO_MPEG2 = 50
+	IS_VIDEO_AVC = 51
+	IS_VIDEO_HEVC = 52
+	IS_SOFTCSA = 53
+	IS_STREAM_RELAY = 54
+	IS_AUDIO_CODEC = 55
+	IS_AUDIO_CHANNEL = 56
+	IS_VIDEO_CODEC_ICON = 57
+	IS_AUDIO_CHANNELS_ICON = 58
+	AUDIO_CHANNELS = 59
+	AUDIO_CODEC = 60
+	AUDIO_CODEC_ICON = 61
+	AUDIO_CODEC_CHANNELS = 62
+	IS_SUBTITLES_ICON = 63
+	IS_TELETEXT_ICON = 64
+	IS_ASPECT_ICON = 65
 
+	# Skin type name -> (type, events that make the converter update).
+	# The IS_AUDIO_CODEC and IS_AUDIO_CHANNEL types are looked up through AUDIO_CODEC_TYPES and AUDIO_CHANNEL_TYPES instead.
+	# "CryptoIcon" shares IS_CRYPTED with "IsCrypted": the boolean answers one, the text the other.
+	TYPES = {
+		"HasTelext": (HAS_TELETEXT, EVENTS_INFO),
+		"IsMultichannel": (IS_MULTICHANNEL, EVENTS_INFO),
+		"IsStereo": (AUDIO_STEREO, EVENTS_INFO),
+		"IsCrypted": (IS_CRYPTED, EVENTS_INFO),
+		"IsSoftCSA": (IS_SOFTCSA, EVENTS_INFO),
+		"IsStreamRelay": (IS_STREAM_RELAY, EVENTS_INFO),
+		"IsWidescreen": (IS_WIDESCREEN, EVENTS_SIZE_INFO),
+		"IsNotWidescreen": (IS_NOT_WIDESCREEN, EVENTS_SIZE_INFO),
+		"SubservicesAvailable": (SUBSERVICES_AVAILABLE, (iPlayableService.evStart,)),
+		"VideoWidth": (XRES, (iPlayableService.evVideoSizeChanged,)),
+		"VideoHeight": (YRES, (iPlayableService.evVideoSizeChanged,)),
+		"AudioPid": (APID, (iPlayableService.evUpdatedInfo,)),
+		"VideoPid": (VPID, (iPlayableService.evUpdatedInfo,)),
+		"PcrPid": (PCRPID, (iPlayableService.evUpdatedInfo,)),
+		"PmtPid": (PMTPID, (iPlayableService.evUpdatedInfo,)),
+		"TxtPid": (TXTPID, (iPlayableService.evUpdatedInfo,)),
+		"TsId": (TSID, (iPlayableService.evUpdatedInfo,)),
+		"OnId": (ONID, (iPlayableService.evUpdatedInfo,)),
+		"Sid": (SID, (iPlayableService.evUpdatedInfo,)),
+		"Framerate": (FRAMERATE, (iPlayableService.evVideoFramerateChanged, iPlayableService.evUpdatedInfo)),
+		"Progressive": (PROGRESSIVE, (iPlayableService.evVideoProgressiveChanged, iPlayableService.evUpdatedInfo)),
+		"VideoInfo": (VIDEO_INFO, (iPlayableService.evVideoSizeChanged, iPlayableService.evVideoFramerateChanged, iPlayableService.evVideoProgressiveChanged, iPlayableService.evUpdatedInfo)),
+		"TransferBPS": (TRANSFERBPS, (iPlayableService.evUpdatedInfo,)),
+		"HasHBBTV": (HAS_HBBTV, (iPlayableService.evUpdatedInfo, iPlayableService.evHBBTVInfo, iPlayableService.evStart)),
+		"AudioTracksAvailable": (AUDIOTRACKS_AVAILABLE, EVENTS_INFO),
+		"SubtitlesAvailable": (SUBTITLES_AVAILABLE, EVENTS_INFO),
+		"Freq_Info": (FREQ_INFO, (iPlayableService.evUpdatedInfo,)),
+		"Editmode": (EDITMODE, EVENTS_INFO),
+		"IsStream": (IS_STREAM, EVENTS_INFO),
+		"IsSD": (IS_SD, EVENTS_SIZE_INFO),
+		"IsHD": (IS_HD, EVENTS_SIZE_INFO),
+		"IsSDAndWidescreen": (IS_SD_AND_WIDESCREEN, EVENTS_SIZE_INFO),
+		"IsSDAndNotWidescreen": (IS_SD_AND_NOT_WIDESCREEN, EVENTS_SIZE_INFO),
+		"Is1080": (IS_1080, EVENTS_SIZE_INFO),
+		"Is720": (IS_720, EVENTS_SIZE_INFO),
+		"Is576": (IS_576, EVENTS_SIZE_INFO),
+		"Is480": (IS_480, EVENTS_SIZE_INFO),
+		"Is4K": (IS_4K, EVENTS_SIZE_INFO),
+		"IsDvbS": (IS_DVBS, EVENTS_PROGRAM_INFO),
+		"IsDvbS2": (IS_DVBS2, EVENTS_PROGRAM_INFO),
+		"IsDvbS2X": (IS_DVBS2X, EVENTS_PROGRAM_INFO),
+		"IsDvbC": (IS_DVBC, EVENTS_PROGRAM_INFO),
+		"IsDvbT": (IS_DVBT, EVENTS_PROGRAM_INFO),
+		"IsDvbT2": (IS_DVBT2, EVENTS_PROGRAM_INFO),
+		"IsATSC": (IS_ATSC, EVENTS_PROGRAM_INFO),
+		"IsSDR": (IS_SDR, EVENTS_GAMMA_INFO),
+		"IsHDR": (IS_HDR, EVENTS_GAMMA_INFO),
+		"IsHDR10": (IS_HDR10, EVENTS_GAMMA_INFO),
+		"IsHLG": (IS_HLG, EVENTS_GAMMA_INFO),
+		"IsVideoMPEG2": (IS_VIDEO_MPEG2, EVENTS_INFO),
+		"IsVideoAVC": (IS_VIDEO_AVC, EVENTS_INFO),
+		"IsVideoHEVC": (IS_VIDEO_HEVC, (iPlayableService.evUpdatedInfo, iPlayableService.evVideoSizeChanged)),
+		"VideoCodecIcon": (IS_VIDEO_CODEC_ICON, EVENTS_INFO),
+		"AudioChannelsIcon": (IS_AUDIO_CHANNELS_ICON, EVENTS_INFO),
+		"VideoResolutionIcon": (IS_VIDEO_RESOLUTION_ICON, EVENTS_SIZE_INFO),
+		"VideoGammaIcon": (IS_VIDEO_GAMMA_ICON, EVENTS_GAMMA_INFO),
+		"SubtitlesIcon": (IS_SUBTITLES_ICON, EVENTS_INFO),
+		"TeletextIcon": (IS_TELETEXT_ICON, EVENTS_INFO),
+		"AspectIcon": (IS_ASPECT_ICON, EVENTS_SIZE_INFO),
+		"CryptoIcon": (IS_CRYPTED, EVENTS_INFO),
+		"AudioChannels": (AUDIO_CHANNELS, EVENTS_INFO),
+		"AudioCodec": (AUDIO_CODEC, EVENTS_INFO),
+		"AudioCodecIcon": (AUDIO_CODEC_ICON, EVENTS_INFO),
+		"AudioCodecChannels": (AUDIO_CODEC_CHANNELS, EVENTS_INFO)
+	}
+
+	# Map each type to the name of the method that produces its boolean, text or value output.
+	# A type missing from a table has no such output: False, "" or -1.
+	# The handlers all take (service, info), both already checked to exist.
+	BOOL_HANDLERS = {
+		HAS_TELETEXT: "boolTeletext",
+		IS_AUDIO_CODEC: "boolAudioCodec",
+		IS_AUDIO_CHANNEL: "boolAudioChannel",
+		IS_MULTICHANNEL: "boolMultichannel",
+		AUDIO_STEREO: "boolStereo",
+		IS_CRYPTED: "boolCrypted",
+		IS_SOFTCSA: "boolSoftCSA",
+		IS_STREAM_RELAY: "boolStreamRelay",
+		SUBSERVICES_AVAILABLE: "boolSubservices",
+		HAS_HBBTV: "boolHBBTV",
+		AUDIOTRACKS_AVAILABLE: "boolAudioTracks",
+		SUBTITLES_AVAILABLE: "boolSubtitles",
+		EDITMODE: "boolEditmode",
+		IS_STREAM: "boolStream",
+		IS_WIDESCREEN: "boolWidescreen",
+		IS_NOT_WIDESCREEN: "boolNotWidescreen",
+		IS_HD: "boolHD",
+		IS_SD: "boolSD",
+		IS_SD_AND_WIDESCREEN: "boolSDAndWidescreen",
+		IS_SD_AND_NOT_WIDESCREEN: "boolSDAndNotWidescreen",
+		IS_1080: "bool1080",
+		IS_720: "bool720",
+		IS_576: "bool576",
+		IS_480: "bool480",
+		IS_4K: "bool4K",
+		IS_DVBS: "boolDvb",
+		IS_DVBS2: "boolDvb",
+		IS_DVBS2X: "boolDvb",
+		IS_DVBC: "boolDvb",
+		IS_DVBT: "boolDvb",
+		IS_DVBT2: "boolDvb",
+		IS_ATSC: "boolDvb",
+		PROGRESSIVE: "boolProgressive",
+		IS_SDR: "boolSDR",
+		IS_HDR: "boolHDR",
+		IS_HDR10: "boolHDR10",
+		IS_HLG: "boolHLG",
+		IS_VIDEO_MPEG2: "boolVideoMPEG2",
+		IS_VIDEO_AVC: "boolVideoAVC",
+		IS_VIDEO_HEVC: "boolVideoHEVC"
+	}
+
+	# These only apply to services that carry video; for radio services they are always False.
+	VIDEO_SERVICE_TYPES = frozenset((
+		IS_WIDESCREEN, IS_NOT_WIDESCREEN, IS_HD, IS_SD, IS_SD_AND_WIDESCREEN, IS_SD_AND_NOT_WIDESCREEN, IS_1080, IS_720, IS_576, IS_480, IS_4K,
+		PROGRESSIVE, IS_SDR, IS_HDR, IS_HDR10, IS_HLG, IS_VIDEO_MPEG2, IS_VIDEO_AVC, IS_VIDEO_HEVC
+	))
+
+	TEXT_HANDLERS = {
+		XRES: "textWidth",
+		YRES: "textHeight",
+		APID: "textServiceInfo",
+		VPID: "textServiceInfo",
+		PCRPID: "textServiceInfo",
+		PMTPID: "textServiceInfo",
+		TXTPID: "textServiceInfo",
+		TSID: "textServiceInfo",
+		ONID: "textServiceInfo",
+		SID: "textServiceInfo",
+		FRAMERATE: "textFramerate",
+		PROGRESSIVE: "textProgressive",
+		AUDIO_CHANNELS: "textAudioChannels",
+		AUDIO_CODEC: "textAudioCodec",
+		AUDIO_CODEC_ICON: "textAudioCodecIcon",
+		AUDIO_CODEC_CHANNELS: "textAudioCodecChannels",
+		TRANSFERBPS: "textTransferBPS",
+		HAS_HBBTV: "textHBBTV",
+		FREQ_INFO: "textFreqInfo",
+		VIDEO_INFO: "textVideoInfo",
+		IS_CRYPTED: "textCryptoIcon",
+		IS_VIDEO_CODEC_ICON: "textVideoCodecIcon",
+		IS_AUDIO_CHANNELS_ICON: "textAudioChannelsIcon",
+		IS_VIDEO_RESOLUTION_ICON: "textVideoResolutionIcon",
+		IS_VIDEO_GAMMA_ICON: "textVideoGammaIcon",
+		IS_SUBTITLES_ICON: "textSubtitlesIcon",
+		IS_TELETEXT_ICON: "textTeletextIcon",
+		IS_ASPECT_ICON: "textAspectIcon"
+	}
+
+	# Which service information field the "textServiceInfo" handler shows.
+	TEXT_INFO_FIELDS = {
+		APID: iServiceInformation.sAudioPID,
+		VPID: iServiceInformation.sVideoPID,
+		PCRPID: iServiceInformation.sPCRPID,
+		PMTPID: iServiceInformation.sPMTPID,
+		TXTPID: iServiceInformation.sTXTPID,
+		TSID: iServiceInformation.sTSID,
+		ONID: iServiceInformation.sONID,
+		SID: iServiceInformation.sSID
+	}
+
+	VALUE_HANDLERS = {
+		XRES: "valueWidth",
+		YRES: "valueHeight",
+		FRAMERATE: "valueFramerate"
+	}
 
 	def __init__(self, type):
 		Poll.__init__(self)
@@ -322,7 +511,7 @@ class ServiceInfo(Poll, Converter):
 		self.type, self.interesting_events = {
 			"HasTelext": (self.HAS_TELETEXT, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsMultichannel": (self.IS_MULTICHANNEL, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
-			"IsStereo": (self.IS_STEREO, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
+			"IsStereo": (self.AUDIO_STEREO, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsCrypted": (self.IS_CRYPTED, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsSoftCSA": (self.IS_SOFTCSA, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsStreamRelay": (self.IS_STREAM_RELAY, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
@@ -366,6 +555,14 @@ class ServiceInfo(Poll, Converter):
 			"IsVideoAVC": (self.IS_VIDEO_AVC, (iPlayableService.evUpdatedInfo, iPlayableService.evStart)),
 			"IsVideoHEVC": (self.IS_VIDEO_HEVC, (iPlayableService.evUpdatedInfo, iPlayableService.evVideoSizeChanged)),
 		}[type]
+
+	def isVideoService(self, info, service):
+		if not service or not isinstance(service, eServiceReference):
+			serviceInfo = info.getInfoString(iServiceInformation.sServiceref).split(':')
+		else:
+			serviceInfo = info.getInfoString(service, iServiceInformation.sServiceref).split(':')
+
+		return len(serviceInfo) < 3 or serviceInfo[2] != '2'
 
 	def _isHDMIIn(self, info):
 		return eServiceReference(info.getInfoString(iServiceInformation.sServiceref)).type == eServiceReference.idServiceHDMIIn
@@ -467,6 +664,8 @@ class ServiceInfo(Poll, Converter):
 	@cached
 	def getBoolean(self):
 		service = self.source.service
+		from enigma import eServiceReference
+		isRef = isinstance(service, eServiceReference)
 		info = service and service.info()
 		if not info:
 			return False
@@ -510,7 +709,7 @@ class ServiceInfo(Poll, Converter):
 			return description in self.audio_codec
 		elif self.type == self.IS_AUDIO_CHANNEL and not isRef:
 			return getCurrentAudioChannels(service) == self.audio_channel
-		elif self.type in (self.IS_MULTICHANNEL, self.IS_STEREO) and not isRef:
+		elif self.type in (self.IS_MULTICHANNEL, self.AUDIO_STEREO) and not isRef:
 			# FIXME. but currently iAudioTrackInfo doesn't provide more information.
 			audio = service.audioTracks()
 			if audio:

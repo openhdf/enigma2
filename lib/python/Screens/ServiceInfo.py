@@ -1,11 +1,15 @@
 from Components.MenuList import MenuList
-from Screens.Screen import Screen
+from Screens.Screen import Screen, ScreenSummary
 from Components.ActionMap import ActionMap
+from Components.GUIComponent import GUIComponent
 from Components.Label import Label
 from ServiceReference import ServiceReference
-from enigma import eListboxPythonMultiContent, gFont, iServiceInformation, eServiceCenter, eDVBFrontendParametersSatellite, RT_HALIGN_LEFT, RT_VALIGN_CENTER
+from Components.Renderer.Picon import getPiconName
+from Components.Sources.StaticText import StaticText
+from enigma import eListboxPythonMultiContent, gFont, iServiceInformation, eServiceCenter, eDVBFrontendParametersSatellite, RT_HALIGN_LEFT, RT_VALIGN_CENTER, eTimer, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER
 from Tools.Transponder import ConvertToHumanReadable
 from skin import applySkinFactor, fonts, parameters
+from skin import applySkinFactor, parameters, parseFont, parseScale
 
 
 TYPE_TEXT = 0
@@ -24,7 +28,6 @@ def to_unsigned(x):
 
 
 def ServiceInfoListEntry(a, b="", valueType=TYPE_TEXT, param=4, altColor=False):
-	print("b:", b)
 	if not isinstance(b, str):
 		if valueType == TYPE_VALUE_HEX:
 			b = ("%0" + str(param) + "X") % to_unsigned(b)
@@ -46,11 +49,14 @@ def ServiceInfoListEntry(a, b="", valueType=TYPE_TEXT, param=4, altColor=False):
 			b = str(b)
 	xa, ya, wa, ha = parameters.get("ServiceInfoLeft", applySkinFactor(0, 0, 300, 25))
 	xb, yb, wb, hb = parameters.get("ServiceInfoRight", applySkinFactor(300, 0, 600, 25))
+	alignment = {"RT_HALIGN_LEFT": RT_HALIGN_LEFT, "RT_HALIGN_RIGHT": RT_HALIGN_RIGHT}
+	leftColumnAlignment = alignment.get(parameters.get("ServiceInfoLeftColumnAlignment"), RT_HALIGN_LEFT)
+	rightColumnAlignment = alignment.get(parameters.get("ServiceInfoRightColumnAlignment"), RT_HALIGN_LEFT)
 	color = parameters.get("ServiceInfoAltColor", (0x00FFBF00))  # alternative foreground color
 	res = [True]
 	if b:
-		res.append((eListboxPythonMultiContent.TYPE_TEXT, xa, ya, wa, ha, 0, RT_HALIGN_LEFT | RT_VALIGN_CENTER, a))
-		res.append((eListboxPythonMultiContent.TYPE_TEXT, xb, yb, wb, hb, 0, RT_HALIGN_LEFT | RT_VALIGN_CENTER, b))
+		res.append((eListboxPythonMultiContent.TYPE_TEXT, xa, ya, wa, ha, 0, leftColumnAlignment | RT_VALIGN_CENTER, a))
+		res.append((eListboxPythonMultiContent.TYPE_TEXT, xb, yb, wb, hb, 0, rightColumnAlignment | RT_VALIGN_CENTER, b))
 	else:
 		res.append((eListboxPythonMultiContent.TYPE_TEXT, xa, ya, wa + wb, ha, 0, RT_HALIGN_LEFT | RT_VALIGN_CENTER, a, color if altColor else None))  # spread horizontally
 	return res
@@ -59,9 +65,35 @@ def ServiceInfoListEntry(a, b="", valueType=TYPE_TEXT, param=4, altColor=False):
 class ServiceInfoList(MenuList):
 	def __init__(self, list):
 		MenuList.__init__(self, list, content=eListboxPythonMultiContent)
-		font = fonts.get("ServiceInfo", applySkinFactor("Regular", 21, 25))
-		self.l.setFont(0, gFont(font[0], font[1]))
-		self.l.setItemHeight(font[2])
+		self.fontName = "Regular"
+		self.fontSize = 23
+		self.ItemHeight = 25
+
+	def applySkin(self, desktop, screen):
+		if self.skinAttributes is not None:
+			attribs = []
+			for (attrib, value) in self.skinAttributes:
+				if attrib == "font":
+					font = parseFont(value, screen.scale)
+					self.fontName = font.family
+					self.fontSize = font.pointSize
+				elif attrib == "itemHeight":
+					self.ItemHeight = parseScale(value)
+				else:
+					attribs.append((attrib, value))
+			self.skinAttributes = attribs
+		rc = GUIComponent.applySkin(self, desktop, screen)
+		self.setFontsize()
+		self.l.setItemHeight(self.ItemHeight)
+		return rc
+
+	def setFontsize(self):
+		self.l.setFont(0, gFont(self.fontName, self.fontSize))
+		self.l.setFont(1, gFont(self.fontName, self.fontSize + 5))
+
+	def postWidgetCreate(self, instance):
+		MenuList.postWidgetCreate(self, instance)
+		self.setFontsize()
 
 
 TYPE_SERVICE_INFO = 1
@@ -86,6 +118,8 @@ class ServiceInfo(Screen):
 			"left": self["infolist"].pageUp,
 			"right": self["infolist"].pageDown
 		}, -1)
+
+		self.onChangedEntry = []
 
 		self.setTitle(_("Service info"))
 		self["key_red"] = self["red"] = Label(_("Exit"))
@@ -142,9 +176,10 @@ class ServiceInfo(Screen):
 			resolution = "-"
 			if self.info:
 				from Components.Converter.PliExtraInfo import codec_data
+				from Components.Converter.ServiceInfo import getVideoHeight, getVideoWidth
 				videocodec = codec_data.get(self.info.getInfo(iServiceInformation.sVideoType), "N/A")
-				width = self.info.getInfo(iServiceInformation.sVideoWidth)
-				height = self.info.getInfo(iServiceInformation.sVideoHeight)
+				width = getVideoWidth(self.info)
+				height = getVideoHeight(self.info)
 				if width > 0 and height > 0:
 					fps = (self.info.getInfo(iServiceInformation.sFrameRate) + 500) // 1000
 					if fps in (0, -1):
@@ -155,23 +190,8 @@ class ServiceInfo(Screen):
 					resolution = "%s - %dx%d - %s" % (videocodec, width, height, fps)
 					resolution += (" i", " p", "")[self.info.getInfo(iServiceInformation.sProgressive)]
 					aspect = self.getServiceInfoValue(iServiceInformation.sAspect)
-					resolution += " - %s" % (aspect in (1, 2, 5, 6, 9, 0xA, 0xD, 0xE) and "4:3" or "16:9")
-				hdr = self.info.getInfo(iServiceInformation.sHDRType)
-				if hdr >= 0:
-					if hdr == 0:
-						gamma = "SDR"
-						if self.info.getInfo(iServiceInformation.sGamma) == 1:
-							gamma = "HDR"
-						elif self.info.getInfo(iServiceInformation.sGamma) == 2:
-							gamma = "HDR10"
-						elif self.info.getInfo(iServiceInformation.sGamma) == 3:
-							gamma = "HLG"
-					elif hdr == 1:
-						gamma = "HDR10"
-					elif hdr == 2:
-						gamma = "HLG"
-					elif hdr == 3:
-						gamma = "HDR"
+					resolution += " - [%s]" % (aspect in (1, 2, 5, 6, 9, 0xA, 0xD, 0xE) and "4:3" or "16:9")
+				gamma = ("SDR", "HDR", "HDR10", "HLG", "")[self.info.getInfo(iServiceInformation.sGamma)]
 				if gamma:
 					resolution += " - %s" % gamma
 			self.toggle_pid_button()
@@ -179,7 +199,7 @@ class ServiceInfo(Screen):
 			fillList = [
 				(_("Service name"), name, TYPE_TEXT),
 				(_("Videocodec, size & format"), resolution, TYPE_TEXT),
-				(_("Service reference"), ":".join(refstr.split(":")[:9]) if ":/" in refstr or "%3a//" in refstr else refstr, TYPE_TEXT)
+				(_("Service reference"), (srefShort := (":".join(refstr.split(":")[:9]) if ":/" in refstr or "%3a//" in refstr else refstr)), TYPE_TEXT)
 			]
 			if self.IPTV:  # IPTV 4097 5001, no PIDs shown
 				fillList.append((_("URL"), refstr.split(":")[10].replace("%3a", ":"), TYPE_TEXT))
@@ -206,6 +226,9 @@ class ServiceInfo(Screen):
 				])
 				if self.show_all is True:
 					fillList.extend(self.sub_list)
+
+			if (piconPath := getPiconName(srefShort)) and isfile(piconPath):
+				fillList.append((_("Picon"), piconPath, TYPE_TEXT))
 
 			self.fillList(fillList)
 		elif self.transponder_info:
@@ -320,9 +343,7 @@ class ServiceInfo(Screen):
 			else:
 				tuner = (_("NIM & Type"), chr(ord('A') + frontendData["tuner_number"]) + " - " + frontendData["tuner_type"], TYPE_TEXT)
 			if frontendDataOrg["tuner_type"] == "DVB-S":
-
-				def issy(x):
-					return 0 if x == -1 else x
+				isMultistream = frontendData.get("is_id", eDVBFrontendParametersSatellite.No_Stream_Id_Filter) > eDVBFrontendParametersSatellite.No_Stream_Id_Filter
 
 				def t2mi(x):
 					return None if x == -1 else str(x)
@@ -333,9 +354,8 @@ class ServiceInfo(Screen):
 					(_("Frequency"), frontendData.get("frequency", 0), TYPE_VALUE_FREQ_FLOAT),
 					(_("Symbol rate & FEC"), _("%s KSymb/s") % (frontendData.get("symbol_rate", 0) / 1000) + " - " + frontendData["fec_inner"], TYPE_TEXT),
 					(_("Inversion, Pilot & Roll-off"), frontendData["inversion"] + " - " + str(frontendData.get("pilot", None)) + " - " + str(frontendData.get("rolloff", None)), TYPE_TEXT),
-					(_("Input Stream ID"), issy(frontendData.get("is_id", 0)), TYPE_VALUE_DEC),
-					(_("PLS Mode"), frontendData.get("pls_mode", None), TYPE_TEXT),
-					(_("PLS Code"), frontendData.get("pls_code", 0), TYPE_VALUE_DEC),
+					(_("Input Stream ID"), None if not isMultistream else "%s" % (frontendData.get("is_id", eDVBFrontendParametersSatellite.No_Stream_Id_Filter)), TYPE_TEXT),
+					(_("PLS Mode & PLS Code"), None if not isMultistream else "%s - %s" % (frontendData["pls_mode"], frontendData["pls_code"]), TYPE_TEXT),
 					(_("T2MI PLP ID"), t2mi(frontendData.get("t2mi_plp_id", -1)), TYPE_TEXT),
 					(_("T2MI PID"), None if frontendData.get("t2mi_plp_id", -1) == -1 else str(frontendData.get("t2mi_pid", eDVBFrontendParametersSatellite.T2MI_Default_Pid)), TYPE_TEXT))
 			elif frontendDataOrg["tuner_type"] == "DVB-C":
@@ -368,6 +388,7 @@ class ServiceInfo(Screen):
 				else:
 					tlist.append(ServiceInfoListEntry(item[0] + ":", value, item[2], item[3]))
 		self["infolist"].setList(tlist)
+		self.selectionChanged()
 
 	def getServiceInfoValue(self, what):
 		if self.info:
@@ -416,3 +437,58 @@ class ServiceInfo(Screen):
 			if not tlist:
 				tlist.append(ServiceInfoListEntry(_("No ECMPids available (FTA Service)")))
 			self["infolist"].setList(tlist)
+			self.selectionChanged()
+
+	def selectionChanged(self):
+		info = self["infolist"].getList()
+		for f in self.onChangedEntry:
+			f(info)
+
+	def createSummary(self):
+		return ServiceInfoSummary
+
+
+class ServiceInfoSummary(ScreenSummary):
+	def __init__(self, session, parent):
+		ScreenSummary.__init__(self, session, parent=parent)
+		self["info"] = StaticText("")
+		self.out = []
+		self.onShow.append(self.addWatcher)
+		self.onHide.append(self.removeWatcher)
+		self.timer = eTimer()
+		self.timer.callback.append(self.update)
+
+	def addWatcher(self):
+		self.parent.onChangedEntry.append(self.selectionChanged)
+		self.parent.selectionChanged()
+
+	def removeWatcher(self):
+		self.parent.onChangedEntry.remove(self.selectionChanged)
+
+	def update(self):
+		self.timer.stop()
+		if self.out and len(self.out) > 1:
+			self.out.append(self.out.pop(0))
+			self.pushToDisplay()
+			self.timer.start(2000, 1)
+
+	def selectionChanged(self, info):
+		self.timer.stop()
+		del self.out[:]
+		for x in info:
+			left = ""
+			right = ""
+			if x and len(x) > 1:
+				if x[1] and len(x[1]) > 7:
+					left = x[1][7].strip()
+				if len(x) > 2 and x[2] and len(x[2]) > 7:
+					right = x[2][7].strip()
+			if left and right:
+				self.out.append(left + "\n  " + right)
+			elif left:
+				self.out.append(left)
+		self.pushToDisplay()
+		self.timer.start(3000, 1)
+
+	def pushToDisplay(self):
+		self["info"].text = "\n".join(self.out)
