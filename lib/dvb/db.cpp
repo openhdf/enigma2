@@ -22,6 +22,7 @@
 #include <dirent.h>
 #include <lib/nav/core.h>
 #include <fstream>
+#include <regex>
 
 void join_str(const std::vector<std::string>& v, char c, std::string& s) {
 

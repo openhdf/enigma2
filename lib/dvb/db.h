@@ -176,6 +176,7 @@ public:
 	RESULT getChannelFrontendData(const eDVBChannelID &id, ePtr<iDVBFrontendParameters> &parm);
 
 	RESULT addService(const eServiceReferenceDVB &referenc, eDVBService *service);
+	RESULT addOrUpdateService(const eServiceReferenceDVB &referenc, eDVBService *service);
 	RESULT getService(const eServiceReferenceDVB &reference, ePtr<eDVBService> &service);
 	RESULT getLcnDBData(std::map<eServiceReferenceDVB, LCNData> &data);
 	RESULT flush();

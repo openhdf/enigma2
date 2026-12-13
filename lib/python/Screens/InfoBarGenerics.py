@@ -72,7 +72,7 @@ from Screens.TimerSelection import TimerSelection
 from Screens.UnhandledKey import UnhandledKey
 from ServiceReference import ServiceReference, isPlayableForCur
 from Tools import Notifications
-from Tools.Directories import fileExists, isPluginInstalled
+from Tools.Directories import fileExists, isPluginInstalled, fileWriteLine, fileReadLines
 from Tools.KeyBindings import getKeyDescription
 from Tools.ServiceReference import hdmiInServiceRef
 from re import match
@@ -199,14 +199,14 @@ class InfoBarStreamRelay:
 	FILENAME = "/etc/enigma2/whitelist_streamrelay"
 
 	def __init__(self):
-		self.__srefs = self.__sanitizeData(open(self.FILENAME, 'r').readlines()) if os_path.isfile(self.FILENAME) else []
+		self.__srefs = self.__sanitizeData(fileReadLines(self.FILENAME, default=[]))
 
 	def __sanitizeData(self, data):
 		return list(set([line.strip() for line in data if line and isinstance(line, str) and match("^(?:[0-9A-F]+[:]){10}$", line.strip())])) if isinstance(data, list) else []
 
 	def __saveToFile(self):
 		self.__srefs.sort(key=lambda ref: (int((x := ref.split(":"))[6], 16), int(x[5], 16), int(x[4], 16), int(x[3], 16)))
-		open(self.FILENAME, 'w').write('\n'.join(self.__srefs))
+		fileWriteLine(self.FILENAME, '\n'.join(self.__srefs))
 
 	def splitref(self, ref):
 		ref = ref.split(":")
@@ -234,17 +234,16 @@ class InfoBarStreamRelay:
 	def streamrelayChecker(self, playref):
 		is_stream_relay = False
 		playrefstring, renamestring = self.splitref(playref.toString())
-		if config.misc.softcsa.useStreamRelayWhitelist.value:
-			if '%3a//' not in playrefstring and playrefstring in self.__srefs:
-				url = "http://%s:%s/" % (config.misc.softcam_streamrelay_url.getHTML(), config.misc.softcam_streamrelay_port.value)
-				if "127.0.0.1" in url:
-					playrefmod = ":".join([("%x" % (int(x[1], 16) + 1)).upper() if x[0] == 6 else x[1] for x in enumerate(playrefstring.split(':'))])
-				else:
-					playrefmod = playrefstring
-				playref = eServiceReference("%s%s%s:%s" % (playrefmod, url.replace(":", "%3a"), playrefstring.replace(":", "%3a"), renamestring or ServiceReference(playref).getServiceName()))
-				is_stream_relay = True
-				print(f"[{self.__class__.__name__}] Play service {playref.toString()} via streamrelay")
-				playref.setCompareSref(playrefstring, True)
+		if '%3a//' not in playrefstring and playrefstring in self.__srefs:
+			url = "http://%s:%s/" % (config.misc.softcam_streamrelay_url.getHTML(), config.misc.softcam_streamrelay_port.value)
+			if "127.0.0.1" in url:
+				playrefmod = ":".join([("%x" % (int(x[1], 16) + 1)).upper() if x[0] == 6 else x[1] for x in enumerate(playrefstring.split(':'))])
+			else:
+				playrefmod = playrefstring
+			playref = eServiceReference("%s%s%s:%s" % (playrefmod, url.replace(":", "%3a"), playrefstring.replace(":", "%3a"), renamestring or ServiceReference(playref).getServiceName()))
+			is_stream_relay = True
+			print(f"[{self.__class__.__name__}] Play service {playref.toString()} via streamrelay")
+			playref.setCompareSref(playrefstring, True)
 		return playref, is_stream_relay
 
 	def checkService(self, service):
@@ -265,8 +264,8 @@ def reload_subservice_groupslist(force=False):
 			groupedservices = "/etc/enigma2/groupedservices"
 			if not os_path.isfile(groupedservices):
 				groupedservices = "/usr/share/enigma2/groupedservices"
-			subservice_groupslist = [list(g) for k, g in groupby([line.split('#')[0].strip() for line in open(groupedservices).readlines()], lambda x: not x) if not k]
-		except:
+			subservice_groupslist = [list(g) for k, g in itertools.groupby([line.split('#')[0].strip() for line in fileReadLines(groupedservices, default=[])], lambda x: not x) if not k]
+		except UnicodeDecodeError:  # fileReadLines() only catches OSError
 			subservice_groupslist = []
 
 
@@ -819,9 +818,7 @@ class InfoBarShowHide(InfoBarScreenSaver):
 
 	def doWriteAlpha(self, value):
 		if fileExists("/proc/stb/video/alpha"):
-			f = open("/proc/stb/video/alpha", "w")
-			f.write("%i" % (value))
-			f.close()
+			fileWriteLine("/proc/stb/video/alpha", "%i" % value)
 			if value == config.av.osd_alpha.value:
 				self.lastResetAlpha = True
 			else:
@@ -2723,13 +2720,9 @@ class InfoBarSeek:
 
 		BoxInfo.setItem("SeekStatePlay", True)
 		if os_path.exists("/proc/stb/lcd/symbol_hdd"):
-			f = open("/proc/stb/lcd/symbol_hdd", "w")
-			f.write('%d' % int(hdd))
-			f.close()
+			fileWriteLine("/proc/stb/lcd/symbol_hdd", "%d" % int(hdd))
 		if os_path.exists("/proc/stb/lcd/symbol_hddprogress"):
-			f = open("/proc/stb/lcd/symbol_hddprogress", "w")
-			f.write('%d' % int(self.activity))
-			f.close()
+			fileWriteLine("/proc/stb/lcd/symbol_hddprogress", "%d" % int(self.activity))
 		if self.LastseekAction:
 			self.DoSeekAction()
 
@@ -3268,14 +3261,8 @@ class InfoBarTimeshiftState(InfoBarPVRState):
 		self.pvrStateDialog.hide()
 
 	def __timeshiftEventName(self, state):
-		if self.timeshiftEnabled() and os_path.exists("%spts_livebuffer_%s.meta" % (config.usage.timeshift_path.value, self.pts_currplaying)):
-			readmetafile = open("%spts_livebuffer_%s.meta" % (config.usage.timeshift_path.value, self.pts_currplaying), "r")
-			servicerefname = readmetafile.readline()[0:-1]
-			eventname = readmetafile.readline()[0:-1]
-			readmetafile.close()
-			self.pvrStateDialog["eventname"].setText(eventname)
-		else:
-			self.pvrStateDialog["eventname"].setText("")
+		lines = fileReadLines("%spts_livebuffer_%s.meta" % (config.usage.timeshift_path.value, self.pts_currplaying), default=[])
+		self.pvrStateDialog["eventname"].setText(lines[1] if len(lines) > 1 else "")
 
 
 class InfoBarShowMovies:
@@ -3709,10 +3696,7 @@ class InfoBarPiP:
 				del self.session.pip
 				if BoxInfo.getItem("LCDMiniTV"):
 					if config.lcd.modepip.value >= "1":
-						print('[LCDMiniTV] disable PIP')
-						f = open("/proc/stb/lcd/mode", "w")
-						f.write(config.lcd.modeminitv.value)
-						f.close()
+						fileWriteLine("/proc/stb/lcd/mode", config.lcd.minitvmode.value)
 				self.session.pipshown = False
 			if hasattr(self, "ScreenSaverTimerStart"):
 				self.ScreenSaverTimerStart()
@@ -3731,18 +3715,10 @@ class InfoBarPiP:
 					self.session.pip.servicePath = self.servicelist.getCurrentServicePath()
 					if BoxInfo.getItem("LCDMiniTVPiP") and int(config.lcd.modepip.value) >= 1:
 						print('[InfoBarGenerics] [LCDMiniTV] enable PIP')
-						f = open("/proc/stb/lcd/mode", "w")
-						f.write(config.lcd.modepip.value)
-						f.close()
-						f = open("/proc/stb/vmpeg/1/dst_width", "w")
-						f.write("0")
-						f.close()
-						f = open("/proc/stb/vmpeg/1/dst_height", "w")
-						f.write("0")
-						f.close()
-						f = open("/proc/stb/vmpeg/1/dst_apply", "w")
-						f.write("1")
-						f.close()
+						fileWriteLine("/proc/stb/lcd/mode", config.lcd.minitvpipmode.value)
+						fileWriteLine("/proc/stb/vmpeg/1/dst_width", "0")
+						fileWriteLine("/proc/stb/vmpeg/1/dst_height", "0")
+						fileWriteLine("/proc/stb/vmpeg/1/dst_apply", "1")
 				else:
 					newservice = self.session.nav.getCurrentlyPlayingServiceReference() or self.servicelist.servicelist.getCurrent()
 					if self.session.pip.playService(newservice):
@@ -3750,18 +3726,10 @@ class InfoBarPiP:
 						self.session.pip.servicePath = self.servicelist.getCurrentServicePath()
 						if BoxInfo.getItem("LCDMiniTVPiP") and int(config.lcd.modepip.value) >= 1:
 							print('[LCDMiniTV] enable PIP')
-							f = open("/proc/stb/lcd/mode", "w")
-							f.write(config.lcd.modepip.value)
-							f.close()
-							f = open("/proc/stb/vmpeg/1/dst_width", "w")
-							f.write("0")
-							f.close()
-							f = open("/proc/stb/vmpeg/1/dst_height", "w")
-							f.write("0")
-							f.close()
-							f = open("/proc/stb/vmpeg/1/dst_apply", "w")
-							f.write("1")
-							f.close()
+							fileWriteLine("/proc/stb/lcd/mode", config.lcd.minitvpipmode.value)
+							fileWriteLine("/proc/stb/vmpeg/1/dst_width", "0")
+							fileWriteLine("/proc/stb/vmpeg/1/dst_height", "0")
+							fileWriteLine("/proc/stb/vmpeg/1/dst_apply", "1")
 					else:
 						self.lastPiPService = None
 						self.session.pipshown = False
@@ -5116,18 +5084,14 @@ class InfoBarZoom:
 			zoomval = abs(self.zoomrate) + 10
 		else:
 			zoomval = self.zoomrate
-		# print("zoomRate:", self.zoomrate)
-		# print("zoomval:", zoomval)
-		f = open("/proc/stb/vmpeg/0/zoomrate", "w")
-		f.write('%d' % int(zoomval))
-		f.close()
+		# print("[InfoBarGenerics]zoomRate:%s" % self.zoomrate)
+		# print("[InfoBarGenerics]zoomval:%s" % zoomval)
+		fileWriteLine("/proc/stb/vmpeg/0/zoomrate", "%d" % zoomval)
 
 	def ZoomOff(self):
 		self.zoomrate = 0
 		self.zoomin = 1
-		f = open("/proc/stb/vmpeg/0/zoomrate", "w")
-		f.write(str(0))
-		f.close()
+		fileWriteLine("/proc/stb/vmpeg/0/zoomrate", "0")
 
 
 class InfoBarHdmi:

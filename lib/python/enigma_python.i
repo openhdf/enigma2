@@ -85,7 +85,6 @@ is usually caused by not marking PSignals as immutable.
 #include <lib/actions/action.h>
 #include <lib/gdi/gfont.h>
 #include <lib/gdi/epng.h>
-#include <lib/dvb/csaengine.h>
 #include <lib/dvb/db.h>
 #include <lib/dvb/frontendparms.h>
 #include <lib/dvb/idvb.h>
@@ -97,7 +96,6 @@ is usually caused by not marking PSignals as immutable.
 #include <lib/dvb/dvbtime.h>
 #include <lib/dvb/pmt.h>
 #include <lib/dvb/cahandler.h>
-#include <lib/dvb/csaengine.h>
 #include <lib/dvb/fastscan.h>
 #include <lib/dvb/cablescan.h>
 #include <lib/dvb/encoder.h>
@@ -204,7 +202,12 @@ typedef long time_t;
 %immutable ePythonMessagePump::recv_msg;
 %immutable eDVBLocalTimeHandler::m_timeUpdated;
 %immutable eFCCServiceManager::m_fcc_event;
-
+%immutable iCryptoInfo::clientname;
+%immutable iCryptoInfo::clientinfo;
+%immutable iCryptoInfo::verboseinfo;
+%immutable iCryptoInfo::usedcaid;
+%immutable iCryptoInfo::decodetime;
+%immutable iCryptoInfo::usedcardid;
 %immutable eTuxtxtApp::appClosed;
 %immutable iDVBChannel::receivedTsidOnid;
 %include <lib/base/message.h>
@@ -254,7 +257,6 @@ typedef long time_t;
 %include <lib/dvb/frontend.h>
 %include <lib/dvb/pmt.h>
 %include <lib/dvb/cahandler.h>
-%include <lib/dvb/csaengine.h>
 %include <lib/dvb/fastscan.h>
 %include <lib/dvb/cablescan.h>
 %include <lib/components/scan.h>

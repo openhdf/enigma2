@@ -77,8 +77,7 @@ public:
 	void stop();
 	void start(int sourcefd);
 
-	enum { evtEOF, evtReadError, evtWriteError, evtUser, evtStopped, evtStreamCorrupt,
-		evtDelayGrowing, evtDelayGrown };
+	enum { evtEOF, evtReadError, evtWriteError, evtUser, evtStopped };
 	sigc::signal<void(int)> m_event;
 
 	int getProtocol() { return m_protocol;}
@@ -87,8 +86,6 @@ public:
 	int read_dmx(int fd, void *m_buffer, int size);
 	int pushReply(void *buf, int len);
 	static const size_t minWriteDefault = 32 * 1024;
-	static const size_t minWriteMPEG = 4 * 1024;
-	void setMinWrite(size_t s) { m_buffer_min_write = s; }
 	void setServiceFilter(int serviceId, int pmtPid, bool shared);
 	void sendEvent(int evt);
 	static int64_t getTick();

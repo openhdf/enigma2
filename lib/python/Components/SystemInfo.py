@@ -7,7 +7,7 @@ from boxbranding import (getBoxType, getBrandOEM, getDisplayType,
                          getHaveRCA, getHaveSCART, getHaveSCARTYUV,
                          getHaveTranscoding2, getHaveWOL, getHaveWWOL,
                          getHaveYUV, getMachineBuild, getMachineMtdRoot)
-from enigma import Misc_Options, eDVBCIInterfaces, eDVBResourceManager, eGetEnigmaDebugLvl, eDVBCSAEngine
+from enigma import Misc_Options, eDVBCIInterfaces, eDVBResourceManager, eGetEnigmaDebugLvl 
 
 from Tools.Directories import (SCOPE_SKIN, fileCheck, fileExists, fileHas,
                                isPluginInstalled, pathExists, resolveFilename, fileReadLine)
@@ -264,12 +264,10 @@ def setBoxInfoItems():
 	BoxInfo.setItem("canRecovery", getMachineBuild() in ("hd51", "vs1500", "h7", "8100s") and ("disk.img", "mmcblk0p1") or getMachineBuild() in ("xc7439", "osmio4k", "osmio4kplus", "osmini4k") and ("emmc.img", "mmcblk1p1") or getMachineBuild() in ("gbmv200", "cc1", "sf8008", "sf8008m", "sx988", "ip8", "ustym4kpro", "beyonwizv2", "viper4k", "sx88v2") and ("usb_update.bin", "none"))
 	BoxInfo.setItem("ArchIsARM64", BoxInfo.getItem("architecture") == "aarch64" or "64" in BoxInfo.getItem("architecture"))
 	BoxInfo.setItem("ArchIsARM", BoxInfo.getItem("architecture").startswith(("arm", "cortex")))
-	BoxInfo.setItem("HasSoftCSA", eDVBCSAEngine.isAvailable() or eDVBCSAEngine.isDisabled())
-	BoxInfo.setItem("HasDmxCSA", os_path.exists("/sys/module/dmxcsa"))
-	BoxInfo.setItem("HasCSAALTDescrambler", BoxInfo.getItem("HasSoftCSA") or BoxInfo.getItem("HasDmxCSA"))
 	BoxInfo.setItem("HDRSupport", fileExists("/proc/stb/hdmi/hlg_support_choices"))
 	BoxInfo.setItem("havehdmihdrtype", fileCheck("/proc/stb/video/hdmi_hdrtype"))
 	BoxInfo.setItem("havehdmihdrosd", bool(fileReadLine("/proc/stb/video/hdmi_hdr_osd", default=None)))
+    BoxInfo.setItem("HasSoftCSA", exists("/sys/module/dmxcsa"))
 
 
 setBoxInfoItems()
