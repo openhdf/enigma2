@@ -10,6 +10,7 @@ from enigma import eListboxPythonMultiContent, gFont, iServiceInformation, eServ
 from Tools.Transponder import ConvertToHumanReadable
 from skin import applySkinFactor, fonts, parameters
 from skin import applySkinFactor, parameters, parseFont, parseScale
+from os.path import isfile
 
 
 TYPE_TEXT = 0
