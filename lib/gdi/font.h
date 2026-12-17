@@ -191,6 +191,14 @@ public:
 		return boundBox;
 	}
 
+	// widest line measured by pen advance, i.e. the same measure ellipsizeLine() uses
+	// to decide whether the text fits. Unlike the bounding box it does not depend on
+	// the side bearings of the first/last glyph.
+	int getAdvanceWidth() const
+	{
+		return std::max(maximum.width(), cursor.x()) - left;
+	}
+
 	const int size() const
 	{
 		return glyphs.size();
