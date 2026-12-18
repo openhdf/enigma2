@@ -7391,9 +7391,15 @@ void eServiceMP3::saveCuesheet()
 	if ((::access(filename.c_str(), R_OK) < 0) || m_use_chapter_entries)
 		return;
 	filename.append(".cuts");
+
+	bool use_videocuesheet = eConfigManager::getConfigBoolValue("config.usage.useVideoCuesheet");
+	bool use_audiocuesheet = eConfigManager::getConfigBoolValue("config.usage.useAudioCuesheet");
+
+	bool use_cuesheet = (use_videocuesheet && !m_sourceinfo.is_audio) || (use_audiocuesheet && m_sourceinfo.is_audio);
+
 	/* do not save to file if there are no cuts */
 	/* remove the cuts file if cue is empty */
-	if(m_cue_entries.begin() == m_cue_entries.end())
+	if(!use_cuesheet || m_cue_entries.begin() == m_cue_entries.end())
 	{
 		if (::access(filename.c_str(), F_OK) == 0)
 			remove(filename.c_str());
