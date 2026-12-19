@@ -22,9 +22,19 @@
 #include <dirent.h>
 #include <lib/nav/core.h>
 #include <fstream>
-#include <stdexcept>
-#include <exception>
-#include <regex>
+
+void join_str(const std::vector<std::string>& v, char c, std::string& s) {
+
+   s.clear();
+
+   for (std::vector<std::string>::const_iterator p = v.begin();
+        p != v.end(); ++p) {
+      s += *p;
+      if (p != v.end() - 1)
+        s += c;
+   }
+}
+
 
 /*
  * Copyright (C) 2017 Marcus Metzler <mocm@metzlerbros.de>
@@ -100,7 +110,7 @@ RESULT eBouquet::removeService(const eServiceReference &ref, bool renameBouquet)
 
 RESULT eBouquet::moveService(const eServiceReference &ref, unsigned int pos)
 {
-	if (pos >= m_services.size())
+	if ( pos < 0 || pos >= m_services.size() )
 		return -1;
 	++pos;
 	list::iterator source=m_services.end();
@@ -144,7 +154,6 @@ RESULT eBouquet::flushChanges()
 		{
 			eServiceReference tmp = *i;
 			std::string str = tmp.path;
-			if ((m_filename == "bouquets.tv" || m_filename == "bouquets.radio") && str.find("subbouquet.") != std::string::npos) continue;
 			if ( fprintf(f, "#SERVICE %s\r\n", tmp.toString().c_str()) < 0 )
 				goto err;
 			if ( i->name.length() ) {
@@ -274,7 +283,7 @@ int eDVBService::isPlayable(const eServiceReference &ref, const eServiceReferenc
 	bool remote_fallback_enabled = eConfigManager::getConfigBoolValue("config.usage.remote_fallback_enabled", false);
 
 	if (eDVBResourceManager::getInstance(res_mgr))
-		eDebug("[eDVBService] isPlayble... no resource manager!!");
+		eDebug("[eDVBService] isPlayble... no res manager!!");
 	else
 	{
 		eDVBChannelID chid, chid_ignore, chid_ignore_sr;
@@ -294,6 +303,7 @@ int eDVBService::isPlayable(const eServiceReference &ref, const eServiceReferenc
 
 		if (res_mgr->canAllocateChannel(chid, chid_ignore, chid_ignore_sr, system, simulate))
 		{
+			std::string python_config_str;
 			bool use_ci_assignment = eConfigManager::getConfigBoolValue("config.misc.use_ci_assignment", false);
 			if (use_ci_assignment)
 			{
@@ -1083,11 +1093,15 @@ void eDVBDB::saveServicelist(const char *file)
 					if (g)
 						fprintf(g, ",MIS/PLS:%d:%d:%d", sat.is_id, sat.pls_code & 0x3FFFF, sat.pls_mode & 3);
 				}
-				// Old lamedb format cannot have multiple optional values so we must pad lamedb with default multistream
-				// values if they will be followed by t2mi values. In lamedb5 format this is not necessary.
 				else if (static_cast<unsigned int>(sat.t2mi_plp_id) != eDVBFrontendParametersSatellite::No_T2MI_PLP_Id)
 				{
-					fprintf(f, ":%d:%d:%d", eDVBFrontendParametersSatellite::No_Stream_Id_Filter, eDVBFrontendParametersSatellite::PLS_Default_Gold_Code, eDVBFrontendParametersSatellite::PLS_Gold);
+					/*
+					 * Old lamedb format cannot have multiple optional values
+					 * so we must pad lamedb with default multistream values
+					 * otherwise the t2mi values will be stored on mulistream ones
+					 */
+					fprintf(f, ":%d:%d:%d", eDVBFrontendParametersSatellite::No_Stream_Id_Filter,
+						eDVBFrontendParametersSatellite::PLS_Default_Gold_Code, eDVBFrontendParametersSatellite::PLS_Gold);
 				}
 
 				if (static_cast<unsigned int>(sat.t2mi_plp_id) != eDVBFrontendParametersSatellite::No_T2MI_PLP_Id)
@@ -1262,7 +1276,6 @@ void eDVBDB::saveIptvServicelist()
 	rename(tmpname.c_str(), filename);
 }
 
-
 void eDVBDB::loadBouquet(const char *path)
 {
 	std::vector<std::string> userbouquetsfiles;
@@ -1356,7 +1369,7 @@ void eDVBDB::loadBouquet(const char *path)
 		}
 	}
 
-	eDebug("[eDVBDB] loading bouquet... %s", file_path.c_str());
+	eTrace("[eDVBDB] loading bouquet... %s", file_path.c_str());
 	CFile fp(file_path, "rt");
 
 	if (fp)
@@ -1377,7 +1390,6 @@ void eDVBDB::loadBouquet(const char *path)
 			{
 				int offs = line[8] == ':' ? 10 : 9;
 				eServiceReference tmp(line+offs);
-				if ((!strcmp(path, "bouquets.tv") || !strcmp(path, "bouquets.radio")) && tmp.path.find("subbouquet.") != std::string::npos) continue;
 				if ( tmp.flags&eServiceReference::canDescent )
 				{
 					size_t pos = tmp.path.rfind('/');
@@ -1445,7 +1457,7 @@ void eDVBDB::loadBouquet(const char *path)
 	{
 		for(unsigned int i=0; i<userbouquetsfiles.size(); ++i)
 		{
-			if (m_load_unlinked_userbouquets > 0)
+			if (m_load_unlinked_userbouquets)
 			{
 				eDebug("[eDVBDB] Adding additional userbouquet %s", userbouquetsfiles[i].c_str());
 				char buf[256];
@@ -1455,7 +1467,7 @@ void eDVBDB::loadBouquet(const char *path)
 					snprintf(buf, sizeof(buf), "1:7:2:0:0:0:0:0:0:0:FROM BOUQUET \"%s\" ORDER BY bouquet", userbouquetsfiles[i].c_str());
 				eServiceReference tmp(buf);
 				loadBouquet(userbouquetsfiles[i].c_str());
-				if (!strcmp(userbouquetsfiles[i].c_str(), "userbouquet.LastScanned.tv") || m_load_unlinked_userbouquets == 2)
+				if (!strcmp(userbouquetsfiles[i].c_str(), "userbouquet.LastScanned.tv"))
 					list.push_back(tmp);
 				else
 					list.push_front(tmp);
@@ -1481,7 +1493,7 @@ void eDVBDB::reloadBouquets()
 	loadBouquet("bouquets.tv");
 	loadBouquet("bouquets.radio");
 	// create default bouquets when missing
-	if ( m_bouquets["bouquets.tv"].m_services.empty() )
+	if ( m_bouquets.find("userbouquet.favourites.tv") == m_bouquets.end() )
 	{
 		eBouquet &b = m_bouquets["userbouquet.favourites.tv"];
 		b.m_filename = "userbouquet.favourites.tv";
@@ -1496,7 +1508,7 @@ void eDVBDB::reloadBouquets()
 		parent.m_services.push_back(ref);
 		parent.flushChanges();
 	}
-	if ( m_bouquets["bouquets.radio"].m_services.empty() )
+	if ( m_bouquets.find("userbouquet.favourites.radio") == m_bouquets.end() )
 	{
 		eBouquet &b = m_bouquets["userbouquet.favourites.radio"];
 		b.m_filename = "userbouquet.favourites.radio";
@@ -1567,10 +1579,10 @@ int eDVBDB::renumberBouquet(eBouquet &bouquet, int startChannelNum)
 eDVBDB *eDVBDB::instance;
 
 eDVBDB::eDVBDB()
-	: m_numbering_mode(false), m_load_unlinked_userbouquets(1)
+	: m_numbering_mode(false), m_load_unlinked_userbouquets(true)
 {
 	instance = this;
-
+	
 	iptv_services.clear();
 	std::ifstream iptv_services_store_file;
 	iptv_services_store_file.open("/etc/enigma2/config_av");
@@ -2589,259 +2601,6 @@ RESULT eDVBDB::removeFlags(unsigned int flagmask, eDVBChannelID chid, unsigned i
 	return 0;
 }
 
-RESULT eDVBDB::addOrUpdateBouquet(const std::string &name, ePyObject services, const int type, bool isAddedFirst)
-{
-	std::string ext = ".tv";
-	if (type == 2) {
-		ext = ".radio";
-	}
-	std::string filename = "userbouquet." + name + ext;
-	return addOrUpdateBouquet(name, filename, services, isAddedFirst);
-}
-
-RESULT eDVBDB::addOrUpdateBouquet(const std::string &name, const std::string &filename, ePyObject services, bool isAddedFirst)
-{
-	std::string ext = ".tv";
-	int type = 1;
-	if (filename.find(".radio") != std::string::npos) {
-		ext = ".radio";
-		type = 2;
-	}
-	ePtr<iDVBChannelList> db;
-	ePtr<eDVBResourceManager> res;
-	eDVBResourceManager::getInstance(res);
-	res->getChannelList(db);
-	std::string bouquetquery = "FROM BOUQUET \"" + filename + "\" ORDER BY bouquet";
-	eServiceReference bouquetref(eServiceReference::idDVB, eServiceReference::flagDirectory, bouquetquery);
-	bouquetref.setData(0, type);
-	eBouquet *bouquet = NULL;
-	eServiceReference rootref(eServiceReference::idDVB, eServiceReference::flagDirectory, "FROM BOUQUET \"bouquets" + ext + "\" ORDER BY bouquet");
-	if (!db->getBouquet(bouquetref, bouquet) && bouquet)
-	{
-		bouquet->m_services.clear();
-	}
-	else
-	{
-		/* bouquet doesn't yet exist, create a new one */
-		if (!db->getBouquet(rootref, bouquet) && bouquet)
-		{
-			if (filename.find("subbouquet.") == std::string::npos)
-			{
-				if (isAddedFirst)
-					bouquet->m_services.push_front(bouquetref);
-				else
-					bouquet->m_services.push_back(bouquetref);
-			}
-			bouquet->flushChanges();
-		}
-		/* loading the bouquet seems to be the only way to add it to the bouquet list */
-		loadBouquet(filename.c_str());
-		/* and now that it has been added to the list, we can find it */
-		db->getBouquet(bouquetref, bouquet);
-		bouquet->setListName(name);
-	}
-	if (!PyList_Check(services)) {
-		const char *errstr = "eDVBDB::appendServicesToBouquet second parameter is not a python list!!!";
-		PyErr_SetString(PyExc_TypeError, errstr);
-		return -1;
-	}
-	int size = PyList_Size(services);
-	while(size)
-	{
-		--size;
-		ePyObject refstr = PyList_GET_ITEM(services, size);
-		if (!PyUnicode_Check(refstr))
-		{
-			char buf[255];
-			snprintf(buf, 255, "eDVBDB::appendServicesToBouquet entry in service list is not a string.. it is '%s'!!", PyObject_Type(refstr));
-			PyErr_SetString(PyExc_TypeError, buf);
-			return -1;
-		}
-		const char *tmpstr = PyUnicode_AsUTF8(refstr);
-		eDebug("[eDVBDB] ParsedReference: %s", tmpstr);
-		eServiceReference ref(tmpstr);
-		if (ref.valid())
-		{
-			eDebug("eDVBDB::appendServicesToBouquet push ref %s", tmpstr);
-			bouquet->m_services.push_front(ref);
-		}
-		else
-			eDebug("[DB] eDVBDB::appendServicesToBouquet '%s' is not a valid service reference... ignore!!", tmpstr);
-	}
-
-	bouquet->flushChanges();
-	renumberBouquet();
-	return 0;
-}
-
-RESULT eDVBDB::appendServicesToBouquet(const std::string &filename, ePyObject services)
-{
-	std::string ext = ".tv";
-	int type = 1;
-	if (filename.find(".radio") != std::string::npos) {
-		ext = ".radio";
-		type = 2;
-	}
-	ePtr<iDVBChannelList> db;
-	ePtr<eDVBResourceManager> res;
-	eDVBResourceManager::getInstance(res);
-	res->getChannelList(db);
-	std::string bouquetquery = "FROM BOUQUET \"" + filename + "\" ORDER BY bouquet";
-	eServiceReference bouquetref(eServiceReference::idDVB, eServiceReference::flagDirectory, bouquetquery);
-	bouquetref.setData(0, type);
-	eBouquet *bouquet = NULL;
-	if (!db->getBouquet(bouquetref, bouquet) && bouquet)
-	{
-
-		if (!PyList_Check(services)) {
-			const char *errstr = "eDVBDB::appendServicesToBouquet second parameter is not a python list!!!";
-			PyErr_SetString(PyExc_TypeError, errstr);
-			return -1;
-		}
-		int size = PyList_Size(services);
-		while(size)
-		{
-			--size;
-			ePyObject refstr = PyList_GET_ITEM(services, size);
-			if (!PyUnicode_Check(refstr))
-			{
-				char buf[255];
-				snprintf(buf, 255, "eDVBDB::appendServicesToBouquet entry in service list is not a string.. it is '%s'!!", PyObject_Type(refstr));
-				PyErr_SetString(PyExc_TypeError, buf);
-				return -1;
-			}
-			const char *tmpstr = PyUnicode_AsUTF8(refstr);
-			//eDebug("[eDVBDB] ParsedReference: %s", tmpstr);
-			eServiceReference ref(tmpstr);
-			if (ref.valid())
-			{
-				eDebug("eDVBDB::appendServicesToBouquet push ref %s", tmpstr);
-				bouquet->m_services.push_front(ref);
-			}
-			else
-				eDebug("[DB] eDVBDB::appendServicesToBouquet '%s' is not a valid service reference... ignore!!", tmpstr);
-		}
-		bouquet->flushChanges();
-		renumberBouquet();
-	}
-	else
-		return -1;
-
-	return 0;
-}
-
-RESULT eDVBDB::removeBouquet(const std::string &filename_regex)
-{
-	eDebug("[eDVBDB] RegEx expression: '%s'", filename_regex.c_str());
-	std::string ext = ".tv";
-	int type = 1;
-	if (filename_regex.find(".radio") != std::string::npos) {
-		ext = ".radio";
-		type = 2;
-	}
-	ePtr<iDVBChannelList> db;
-	ePtr<eDVBResourceManager> res;
-	eDVBResourceManager::getInstance(res);
-	res->getChannelList(db);
-	std::string p = eEnv::resolve("${sysconfdir}/enigma2/");
-	DIR *dir = opendir(p.c_str());
-	if (!dir)
-	{
-		eDebug("[eDVBDB] Cannot open directory where the userbouquets should be expected..");
-		return -1;
-	}
-	dirent *entry;
-	while((entry = readdir(dir)) != NULL)
-		if (entry->d_type == DT_REG)
-		{
-			std::string path = entry->d_name;
-			eDebug("[eDVBDB] Processing bouquet '%s' for deletion.", path.c_str());
-			if (std::regex_search(path, std::regex(filename_regex)))
-			{
-				eDebug("[eDVBDB] Found match with expression '%s' in path: '%s'", filename_regex.c_str(), (p+path).c_str());
-				if (path.find("subbouquet.") != std::string::npos) {
-					int status = std::remove((p+path).c_str());
-					if (status != 0) {
-						eDebug("[eDVBDB] ERROR DELETING FILE '%s'", path.c_str());
-					}
-					continue;
-				}
-				std::string bouquetquery = "FROM BOUQUET \"" + path + "\" ORDER BY bouquet";
-				eServiceReference bouquetref(eServiceReference::idDVB, eServiceReference::flagDirectory, bouquetquery);
-				bouquetref.setData(0, type);
-				eBouquet *bouquet = NULL;
-				eServiceReference rootref(eServiceReference::idDVB, eServiceReference::flagDirectory, "FROM BOUQUET \"bouquets" + ext + "\" ORDER BY bouquet");
-				if (!db->getBouquet(bouquetref, bouquet) && bouquet)
-				{
-					if (!db->getBouquet(rootref, bouquet) && bouquet)
-					{
-						eDebug("[eDVBDB] Found bouquet for removal with path: '%s'", (p+path).c_str());
-						int status = std::remove((p+path).c_str());
-						if (status != 0) {
-							eDebug("[eDVBDB] ERROR DELETING FILE '%s'", path.c_str());
-						}
-						m_bouquets.erase(path);
-						bouquet->m_services.remove(bouquetref);
-						bouquet->flushChanges();
-					}
-				}
-			}
-		}
-	closedir(dir);
-
-	return 0;
-}
-
-RESULT eDVBDB::addChannelToDB(const eServiceReference &service, const eDVBFrontendParameters &feparam, SWIG_PYOBJECT(ePyObject) cachedPids, SWIG_PYOBJECT(ePyObject) caPids, const int serviceFlags)
-{
-	const eServiceReferenceDVB &sref = (const eServiceReferenceDVB&)service;
-	eDVBFrontendParameters *feparam_ptr = const_cast<eDVBFrontendParameters*>(&feparam);
-	eDVBChannelID chid;
-	sref.getChannelID(chid);
-	addChannelToList(chid, feparam_ptr);
-	ePtr<eDVBService> s = new eDVBService;
-	s->m_service_name = service.getName();
-	s->m_provider_name = service.getProvider();
-	s->genSortName();
-	s->m_flags = serviceFlags;
-	if (PyList_Check(cachedPids)) {
-		int size = PyList_Size(cachedPids);
-		while(size)
-		{
-			--size;
-			ePyObject cachedPidTupleObj = PyList_GET_ITEM(cachedPids, size);
-			if (PyTuple_Check(cachedPidTupleObj) && PyTuple_Size(cachedPidTupleObj) == 2)
-			{
-				ePyObject cIDObj = PyTuple_GET_ITEM(cachedPidTupleObj, 0);
-				ePyObject cachedPidValObj = PyTuple_GET_ITEM(cachedPidTupleObj, 1);
-				if (PyLong_Check(cIDObj) && PyLong_Check(cachedPidValObj))
-				{
-					int cID = PyLong_AsLong(cIDObj);
-					int cPid = PyLong_AsLong(cachedPidValObj);
-					s->setCacheEntry((eDVBService::cacheID)cID, cPid);
-				}
-			}
-		}
-	}
-	CAID_LIST m_ca;
-	if (PyList_Check(caPids)) {
-		int size = PyList_Size(caPids);
-		while(size)
-		{
-			--size;
-			ePyObject caPidObj = PyList_GET_ITEM(caPids, size);
-			if (PyLong_Check(caPidObj))
-			{
-				int caPid = PyLong_AsLong(caPidObj);
-				m_ca.push_back((uint16_t)caPid);
-			}
-		}
-	}
-	s->m_ca = m_ca;
-	addOrUpdateService(sref, s);
-	return 0;
-}
-
 RESULT eDVBDB::addChannelToList(const eDVBChannelID &id, iDVBFrontendParameters *feparm)
 {
 	channel ch;
@@ -2878,16 +2637,6 @@ RESULT eDVBDB::addService(const eServiceReferenceDVB &serviceref, eDVBService *s
 	std::map<eServiceReferenceDVB, ePtr<eDVBService> >::iterator it(m_services.find(serviceref));
 	if (it == m_services.end())
 		m_services.insert(std::pair<eServiceReferenceDVB, ePtr<eDVBService> >(serviceref, service));
-	return 0;
-}
-
-RESULT eDVBDB::addOrUpdateService(const eServiceReferenceDVB &serviceref, eDVBService *service)
-{
-	std::map<eServiceReferenceDVB, ePtr<eDVBService> >::iterator it(m_services.find(serviceref));
-	if (it == m_services.end())
-		m_services.insert(std::pair<eServiceReferenceDVB, ePtr<eDVBService> >(serviceref, service));
-	else
-		it->second = service;
 	return 0;
 }
 
@@ -2966,6 +2715,22 @@ RESULT eDVBDB::startQuery(ePtr<iDVBChannelListQuery> &query, eDVBChannelQuery *q
 	else
 		query = new eDVBDBQuery(this, source, q);
 	return 0;
+}
+
+bool eDVBDB::isValidService(int tsid, int onid, int sid)
+{
+	eServiceID Sid(sid);
+	eTransportStreamID Tsid(tsid);
+	eOriginalNetworkID Onid(onid);
+	for (std::map<eServiceReferenceDVB, ePtr<eDVBService> >::iterator sit(m_services.begin());
+		sit != m_services.end(); ++sit)
+	{
+		if (sit->first.getTransportStreamID() == Tsid &&
+			sit->first.getOriginalNetworkID() == Onid &&
+			sit->first.getServiceID() == Sid)
+			return true;
+	}
+	return false;
 }
 
 eServiceReference eDVBDB::searchReference(int tsid, int onid, int sid)
