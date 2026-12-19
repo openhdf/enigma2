@@ -12,6 +12,7 @@ from shutil import copy2
 from stat import S_IMODE
 from tempfile import mkstemp
 from traceback import print_exc
+from unicodedata import normalize
 from xml.etree.ElementTree import Element, ParseError, fromstring, parse
 
 from enigma import eEnv, eGetEnigmaDebugLvl, getDesktop
