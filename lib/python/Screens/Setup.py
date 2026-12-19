@@ -56,21 +56,24 @@ class Setup(ConfigListScreen, Screen, HelpableScreen):
 		<widget name="HelpWindow" position="0,0" size="0,0" alphatest="blend" conditional="HelpWindow" transparent="1" zPosition="+1" />
 	</screen>"""
 
-	def __init__(self, session, setup, plugin=None, PluginLanguageDomain=None):
+	def __init__(self, session, setup=None, plugin=None, PluginLanguageDomain=None, red_button=None, green_button=None, yellow_button=None, blue_button=None):
 		Screen.__init__(self, session, mandatoryWidgets=["config", "description"])
 		HelpableScreen.__init__(self)
 		self.setup = setup
 		self.plugin = plugin
 		self.pluginLanguageDomain = PluginLanguageDomain
-		self.skinName = ["setup_" + setup, "Setup"]
+		self.skinName = ["setup_" + setup, "Setup"] if setup else ["Setup"]
 		self.list = []
 		ConfigListScreen.__init__(self, self.list, session=session, on_change=self.changedEntry)
 		self["footnote"] = Label()
 		self["footnote"].hide()
-		self["description"] = Label()
-		self["key_red"] = StaticText(_("Cancel"))
-		self["key_green"] = StaticText(_("OK"))
 		self["description"] = Label("")
+		self["key_red"] = StaticText(_(red_button) if isinstance(red_button, str) else _("Cancel"))
+		self["key_green"] = StaticText(_(green_button) if isinstance(green_button, str) else _("OK"))
+		if yellow_button:
+			self["key_yellow"] = StaticText(_(yellow_button) if isinstance(yellow_button, str) else "")
+		if blue_button:
+			self["key_blue"] = StaticText(_(blue_button) if isinstance(blue_button, str) else "")
 
 		self["actions"] = NumberActionMap(["SetupActions", "MenuActions"],
 			{
