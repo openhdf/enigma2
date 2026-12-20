@@ -400,6 +400,8 @@ void eventData::cacheCorrupt(const char* context)
 eEPGCache* eEPGCache::instance;
 static pthread_mutex_t cache_lock =
 	PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+// one load or save of the cache file at a time: save() lets other Python threads run, so another save or a load can start meanwhile
+static pthread_mutex_t file_lock = PTHREAD_MUTEX_INITIALIZER;
 
 DEFINE_REF(eEPGCache)
 
@@ -889,7 +891,7 @@ void eEPGCache::thread()
 	/*emit*/ epgCacheStarted();
 	cleanLoop();
 	runLoop();
-	save();
+	saveCache();
 }
 
 static const char* EPGDAT_IN_FLASH = "/epg.dat";
@@ -906,6 +908,7 @@ void eEPGCache::load()
 #ifdef EPG_DEBUG
 	eDebug("[eEPGCache] load()");
 #endif
+	singleLock lockfile(file_lock);
 	if (m_filename.empty())
 		m_filename = "/hdd/epg.dat";
 
@@ -1099,10 +1102,28 @@ void eEPGCache::load()
 #endif
 }
 
+/* This one is for Python, which holds the Python lock when it calls it. Nothing in saveCache() needs it, so let the
+ * other Python threads, the GUI included, run while the file is written. */
 void eEPGCache::save()
 {
 	if(m_debug)
 		eDebug("[eEPGCache] save()");
+	Py_BEGIN_ALLOW_THREADS;
+	saveCache();
+	Py_END_ALLOW_THREADS;
+}
+
+void eEPGCache::saveCache()
+{
+	singleLock lockfile(file_lock);
+	if (!load_epg)
+		return;
+	const char* EPGDAT = m_filename.c_str();
+	if (eventData::isCacheCorrupt)
+		return;
+	// only save epg.dat if it's worth the trouble...
+	if (eventData::CacheSize < 10240)
+		return;
 
 	if (m_saveepg)
 	{
