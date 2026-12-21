@@ -19,6 +19,18 @@
 #include <interfaces/ion.h>
 #define ION_HEAP_TYPE_BMEM      (ION_HEAP_TYPE_CUSTOM + 1)
 #define ION_HEAP_ID_MASK        (1 << ION_HEAP_TYPE_BMEM)
+// This pool is one upfront ION_IOC_ALLOC() call at boot that PERMANENTLY
+// reserves this much from the system-wide ION heap, regardless of how much
+// of it gAccel's own sub-allocator is actually using at any given moment
+// (accel.cpp's accelAlloc()/accelFree() only manage USERSPACE bookkeeping
+// within this already-reserved block - they never give any of it back to
+// the system). Previously shrunk to 8MB on GLES specifically to leave the
+// vendor GPU driver's own internal ION/texture allocations more headroom -
+// that was working around symptoms of a real bug (gEGLDC::executeBlit() and
+// friends leaking a gPixmap AddRef() and its opcode struct on every draw,
+// see gegldc.cpp - fixed now), not an actual capacity shortfall, so back to
+// the same 32MB both renderers have always safely used as sole/primary
+// consumer.
 #define ACCEL_MEM_SIZE          (32*1024*1024)
 
 #elif !defined(FBIO_BLIT)
@@ -132,6 +144,7 @@ fbClass::fbClass(const char *fb)
 		if (lion)
 		{
 			eDebug("[fb] %dkB available for acceleration surfaces (via ION).", ACCEL_MEM_SIZE / 1024);
+			m_accel_phys_addr = phys_data.addr;
 			gAccel::getInstance()->setAccelMemorySpace(lion, phys_data.addr, ACCEL_MEM_SIZE);
 		}
 		else
@@ -195,13 +208,20 @@ int fbClass::showConsole(int state)
 
 int fbClass::SetMode(int nxRes, int nyRes, int nbpp)
 {
+	if (fbFd < 0) return -1;
 #ifdef CONFIG_ION
 	/* unmap old framebuffer with old size */
 	if (lfb)
 		munmap(lfb, stride * screeninfo.yres_virtual);
 #endif
 	screeninfo.xres_virtual=screeninfo.xres=nxRes;
+#if defined(CONFIG_ION)
+	screeninfo.yres = nyRes;
+	screeninfo.yres_virtual = nyRes * 3;
+#else
 	screeninfo.yres_virtual=(screeninfo.yres=nyRes)*2;
+#endif
+	screeninfo.activate = FB_ACTIVATE_ALL;
 	screeninfo.height=0;
 	screeninfo.width=0;
 	screeninfo.xoffset=screeninfo.yoffset=0;
@@ -232,6 +252,34 @@ int fbClass::SetMode(int nxRes, int nyRes, int nbpp)
 		break;
 	}
 
+#if defined(CONFIG_ION)
+	if (ioctl(fbFd, FBIOPUT_VSCREENINFO, &screeninfo)<0)
+	{
+		screeninfo.yres_virtual = nyRes * 2;
+
+		if (ioctl(fbFd, FBIOPUT_VSCREENINFO, &screeninfo)<0)
+		{
+			// try single buffering
+			screeninfo.yres_virtual = nyRes;
+
+			if (ioctl(fbFd, FBIOPUT_VSCREENINFO, &screeninfo)<0)
+			{
+				eDebug("[fb] FBIOPUT_VSCREENINFO %m");
+				return -1;
+			}
+			eDebug("[fb] double buffering not available.");
+		}
+	}
+
+	m_number_of_pages = screeninfo.yres_virtual / nyRes;
+	if (m_number_of_pages >= 3)
+		eDebug("[fb] triple buffering available!");
+	else if (m_number_of_pages == 2)
+		eDebug("[fb] double buffering available!");
+	else
+		eDebug("[fb] using single buffer");
+	eDebug("[fb] %d page(s) available!", m_number_of_pages);
+#else
 	if (ioctl(fbFd, FBIOPUT_VSCREENINFO, &screeninfo)<0)
 	{
 		// try single buffering
@@ -243,15 +291,17 @@ int fbClass::SetMode(int nxRes, int nyRes, int nbpp)
 			return -1;
 		}
 		eDebug("[fb] double buffering not available.");
-	} else
+	} 
+	else
 		eDebug("[fb] double buffering available!");
 
 	m_number_of_pages = screeninfo.yres_virtual / nyRes;
-	eDebug("[fb] %d page(s) available!", m_number_of_pages);
+#endif
 
 	ioctl(fbFd, FBIOGET_VSCREENINFO, &screeninfo);
 
-	if ((screeninfo.xres!=nxRes) || (screeninfo.yres!=nyRes) || (screeninfo.bits_per_pixel!=nbpp))
+	if ((screeninfo.xres != (unsigned int)nxRes) || (screeninfo.yres != (unsigned int)nyRes) ||
+		(screeninfo.bits_per_pixel != (unsigned int)nbpp))
 	{
 		eDebug("[fb] SetMode failed: wanted: %dx%dx%d, got %dx%dx%d",
 			nxRes, nyRes, nbpp,
@@ -268,13 +318,22 @@ int fbClass::SetMode(int nxRes, int nyRes, int nbpp)
 	stride=fix.line_length;
 
 #ifdef CONFIG_ION
-    m_phys_mem = fix.smem_start;
-    available = fix.smem_len;
+	m_phys_mem = fix.smem_start;
+	available = fix.smem_len;
 	/* map new framebuffer */
 	lfb=(unsigned char*)mmap(0, stride * screeninfo.yres_virtual, PROT_WRITE|PROT_READ, MAP_SHARED, fbFd, 0);
 #endif
 
+#ifdef CONFIG_ION
+	// Clear every page of the virtual framebuffer, not just page 0 (the one
+	// shown right now): with multiple pages the others still hold whatever
+	// the previous run/bootlogo left there, and the page the EGL backend
+	// renders its very first frame into (the spinner, before any full
+	// repaint) would otherwise present that stale picture behind it.
+	memset(lfb, 0, stride * std::max<unsigned int>(screeninfo.yres_virtual, yRes));
+#else
 	memset(lfb, 0, stride*yRes);
+#endif
 	blit();
 	return 0;
 }
@@ -288,6 +347,14 @@ void fbClass::getMode(int &xres, int &yres, int &bpp)
 
 int fbClass::setOffset(int off)
 {
+	if (fbFd < 0) return -1;
+#ifdef CONFIG_ION
+    // When locked (e.g. Kodi running), do not pan the framebuffer.
+    // With double/triple buffering, FBIOPAN_DISPLAY would otherwise make
+    // Enigma2's OSD page visible again sporadically.
+    if (locked)
+        return 0;
+#endif
 	screeninfo.xoffset = 0;
 	screeninfo.yoffset = off;
 	return ioctl(fbFd, FBIOPAN_DISPLAY, &screeninfo);
@@ -296,11 +363,13 @@ int fbClass::setOffset(int off)
 int fbClass::waitVSync()
 {
 	int c = 0;
+	if (fbFd < 0) return -1;
 	return ioctl(fbFd, FBIO_WAITFORVSYNC, &c);
 }
 
 void fbClass::blit()
 {
+	if (fbFd < 0) return;
 #if !defined(CONFIG_ION)
 	if (m_manual_blit == 1) {
 		if (ioctl(fbFd, FBIO_BLIT) < 0)
@@ -331,6 +400,7 @@ fbClass::~fbClass()
 
 int fbClass::PutCMAP()
 {
+	if (fbFd < 0) return -1;
 	return ioctl(fbFd, FBIOPUTCMAP, &cmap);
 }
 
@@ -345,7 +415,8 @@ int fbClass::lock()
 	}
 	else
 		locked = 1;
-
+	if (lockChanged)
+		lockChanged(true);
 	return fbFd;
 }
 
@@ -358,10 +429,15 @@ void fbClass::unlock()
 	locked=0;
 	SetMode(xRes, yRes, bpp);
 	PutCMAP();
+	if (lockChanged)
+		lockChanged(false);
 }
+
+void (*fbClass::lockChanged)(bool locked) = nullptr;
 
 void fbClass::enableManualBlit()
 {
+	if (fbFd < 0) return;
 #ifndef CONFIG_ION
 	unsigned char tmp = 1;
 	if (ioctl(fbFd,FBIO_SET_MANUAL_BLIT, &tmp)<0)
@@ -375,6 +451,7 @@ void fbClass::disableManualBlit()
 {
 #ifndef CONFIG_ION
 	unsigned char tmp = 0;
+	if (fbFd < 0) return;
 	if (ioctl(fbFd,FBIO_SET_MANUAL_BLIT, &tmp)<0)
 		eDebug("[fb] FBIO_SET_MANUAL_BLIT %m");
 	else
