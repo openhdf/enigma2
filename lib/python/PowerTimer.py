@@ -1197,7 +1197,7 @@ class PowerTimer(Timer):
 		entry.timeChanged()
 		print("[PowerTimer]", str(entry))
 		entry.Timer = self
-		self.addTimerEntry(entry, dosave=dosave)
+		self.addTimerEntry(entry)
 		if dosave:
 			self.saveTimer()
 		return None
