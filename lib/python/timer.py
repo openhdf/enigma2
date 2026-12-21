@@ -191,7 +191,7 @@ class Timer:
 		self.processed_timers = [entry for entry in self.processed_timers if (entry.disabled and entry.repeated) or (entry.end and (entry.end > limit))]
 		self.saveTimer()
 
-	def addTimerEntry(self, entry, noRecalc=0):
+	def addTimerEntry(self, entry, noRecalc=0, dosave=True):
 		entry.processRepeated()
 
 		# when the timer has not yet started, and is already passed,
@@ -203,7 +203,7 @@ class Timer:
 		else:
 			insort(self.timer_list, entry)
 			if not noRecalc:
-				self.calcNextActivation()
+				self.calcNextActivation(dosave)
 
 # small piece of example code to understand how to use record simulation
 #		if NavigationInstance.instance:
@@ -231,7 +231,7 @@ class Timer:
 		self.timer.start(delay, 1)
 		self.next = when
 
-	def calcNextActivation(self):
+	def calcNextActivation(self, dosave=True):
 		now = time()
 		if self.lastActivation > now:
 			print("[timer.py] timewarp - re-evaluating all processed timers.")
