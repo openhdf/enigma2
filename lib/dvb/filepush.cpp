@@ -5,15 +5,6 @@
 #include <sys/ioctl.h>
 #include <poll.h>
 
-#if defined(__sh__) // this allows filesystem tasks to be prioritised
-#include <sys/vfs.h>
-#define USBDEVICE_SUPER_MAGIC 0x9fa2
-#define EXT2_SUPER_MAGIC 0xEF53
-#define EXT3_SUPER_MAGIC 0xEF53
-#define SMB_SUPER_MAGIC 0x517B
-#define NFS_SUPER_MAGIC 0x6969
-#define MSDOS_SUPER_MAGIC 0x4d44 /* MD */
-#endif
 //#define SHOW_WRITE_TIME
 
 DEFINE_REF(eFilePushThread);
