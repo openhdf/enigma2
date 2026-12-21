@@ -1667,7 +1667,7 @@ def InitUsageConfig():
 	BoxInfo.setItem("OScamInstalled", False)
 
 	def setSoftCSAEnabled(configElement):
-		if SystemInfo["HasSoftCSA"]:
+		if BoxInfo.getItem("HasSoftCSA"):
 			fileWriteLine("/sys/module/dmxcsa/parameters/enabled", "1" if configElement.value else "0")
 
 	def setSoftCSAPlaybackDelay(configElement):
@@ -1675,7 +1675,7 @@ def InitUsageConfig():
 			fileWriteLine("/sys/module/dmxcsa/parameters/delay", str(configElement.value))
 
 	def setSoftCSABufferTime(configElement):
-		if os.path.exists("/sys/module/dmxcsa/parameters/prebuffer"):
+		if os_path.exists("/sys/module/dmxcsa/parameters/prebuffer"):
 			fileWriteLine("/sys/module/dmxcsa/parameters/prebuffer", str(configElement.value))
 
 	config.softcsa = ConfigSubsection()

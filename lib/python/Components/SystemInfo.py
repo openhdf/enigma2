@@ -267,7 +267,7 @@ def setBoxInfoItems():
 	BoxInfo.setItem("HDRSupport", fileExists("/proc/stb/hdmi/hlg_support_choices"))
 	BoxInfo.setItem("havehdmihdrtype", fileCheck("/proc/stb/video/hdmi_hdrtype"))
 	BoxInfo.setItem("havehdmihdrosd", bool(fileReadLine("/proc/stb/video/hdmi_hdr_osd", default=None)))
-    BoxInfo.setItem("HasSoftCSA", exists("/sys/module/dmxcsa"))
+	BoxInfo.setItem("HasSoftCSA", os_path.exists("/sys/module/dmxcsa"))
 
 
 setBoxInfoItems()

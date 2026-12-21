@@ -264,7 +264,7 @@ def reload_subservice_groupslist(force=False):
 			groupedservices = "/etc/enigma2/groupedservices"
 			if not os_path.isfile(groupedservices):
 				groupedservices = "/usr/share/enigma2/groupedservices"
-			subservice_groupslist = [list(g) for k, g in itertools.groupby([line.split('#')[0].strip() for line in fileReadLines(groupedservices, default=[])], lambda x: not x) if not k]
+			subservice_groupslist = [list(g) for k, g in groupby([line.split('#')[0].strip() for line in fileReadLines(groupedservices, default=[])], lambda x: not x) if not k]
 		except UnicodeDecodeError:  # fileReadLines() only catches OSError
 			subservice_groupslist = []
 
