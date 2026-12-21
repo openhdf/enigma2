@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ViX-Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 18:52+0200\n"
+"POT-Creation-Date: 2026-12-21 19:37+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: Koivo <koivo@hdfreaks.cc>\n"
 "Language-Team: Raivo, Henkka, eesatfan, rimas\n"
@@ -1056,6 +1056,12 @@ msgstr "24"
 msgid "4 GB"
 msgstr ""
 
+#, python-format
+msgid ""
+"4097 iptv player:\t\t%s\n"
+"\n"
+msgstr ""
+
 msgid "420"
 msgstr ""
 
@@ -1207,6 +1213,9 @@ msgstr ""
 msgid "A background update check is in progress, please wait a few minutes and try again."
 msgstr "Hetkel toimub uuenduste otsimine taustal. Oota paar minutit ja proovi uuesti."
 
+msgid "A color filter can be used for better readability of DVB subtitles."
+msgstr ""
+
 #, python-format
 msgid ""
 "A configuration file (%s) has been modified since it was installed.\n"
@@ -1222,6 +1231,12 @@ msgid ""
 msgstr ""
 "Seadistusfaili (%s) on pärast algpaigaldust muudetud.\n"
 "Kas tahad säilitada oma versiooni?"
+
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
 
 msgid "A file from media is in use!"
 msgstr ""
@@ -1275,6 +1290,9 @@ msgid ""
 msgstr ""
 "Taimeriga salvestus on lõpetatud ja\n"
 "%s %s lülitatakse välja. Kas nõustud?"
+
+msgid "A full reboot is needed for this change. Reboot now?"
+msgstr ""
 
 msgid "A graphical EPG for all services of an specific bouquet"
 msgstr ""
@@ -1674,9 +1692,6 @@ msgid "After pressing OK, please wait!"
 msgstr ""
 "\n"
 "Vajuta OK ja oota!"
-
-msgid "Aggressive"
-msgstr ""
 
 msgid "Aland Islands"
 msgstr ""
@@ -2603,6 +2618,10 @@ msgstr "Heledus (ooterežiim)"
 msgid "British Indian Ocean Territory"
 msgstr ""
 
+#, fuzzy
+msgid "Broadcom default"
+msgstr "Vaikimisi"
+
 msgid "Brunei Darussalam"
 msgstr ""
 
@@ -2775,6 +2794,9 @@ msgstr "CPU:\t%s"
 
 msgid "CVBS"
 msgstr "Komposiit (CVBS)"
+
+msgid "CW delay compensation"
+msgstr ""
 
 msgid "CaID: "
 msgstr "CaID: "
@@ -3287,9 +3309,6 @@ msgstr "Määra, kas mitmekanaline heli väljastatakse PCM helina."
 #, fuzzy
 msgid "Choose whether or not to show an icon when a motorized dish is moving."
 msgstr "Otsusta, kas mootori liikumisel näidatakse ikooni."
-
-msgid "Choose whether to use the streamrelay_whitelist file. The whitelist file should be disabled if you are using softcsa."
-msgstr ""
 
 #, fuzzy
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
@@ -3880,6 +3899,9 @@ msgstr "Ühendatud kliendid"
 msgid "Connected to"
 msgstr "Ühendatud"
 
+msgid "Connected transcoding, limit - no PiP!"
+msgstr ""
+
 msgid "Connected: "
 msgstr "Ühendatud: "
 
@@ -4173,6 +4195,9 @@ msgstr "Salvestiste lõikamine"
 msgid "Cutlist editor..."
 msgstr "Määra lõikekohad..."
 
+msgid "Cyan"
+msgstr ""
+
 #, fuzzy
 msgid "Cycle Picture In Picture"
 msgstr "Liiguta PIP-pilt"
@@ -4250,6 +4275,10 @@ msgstr "Subtiitrite valik"
 msgid "DVB subtitle black transparency"
 msgstr "DVB subtiitrite tausta läbipaistvus"
 
+#, fuzzy
+msgid "DVB subtitles color filter"
+msgstr "Väliste subtiitrite värv"
+
 msgid "DVB-C"
 msgstr "DVB-C"
 
@@ -4313,10 +4342,7 @@ msgstr ""
 msgid "Decibel"
 msgstr ""
 
-msgid "Decoder Release Strategy *"
-msgstr ""
-
-msgid "Decoder Start Timeout *"
+msgid "Decoder start delay"
 msgstr ""
 
 msgid "Deep Standby"
@@ -4391,6 +4417,9 @@ msgstr ""
 
 msgid "Delay:"
 msgstr "Viiteaeg:"
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
+msgstr ""
 
 msgid "Delete"
 msgstr "Kustuta"
@@ -4682,17 +4711,20 @@ msgstr "Temperatuur: %s"
 msgid "Disk temperature: unknown"
 msgstr "Temperatuur: %s"
 
-msgid "Display 16:9 content as"
+#, fuzzy
+msgid "Display 16:9 Content as"
 msgstr "16:9 sisu kuvamine"
 
 #, fuzzy
 msgid "Display 3D confirmation"
 msgstr "Kustutamise kinnitus"
 
-msgid "Display 4:3 content as"
+#, fuzzy
+msgid "Display 4:3 Content as"
 msgstr "4:3 sisu kuvamine"
 
-msgid "Display >16:9 content as"
+#, fuzzy
+msgid "Display >16:9 Content as"
 msgstr ">16:9 sisu kuvamine"
 
 #, fuzzy
@@ -4923,8 +4955,15 @@ msgstr "Kas uuendad %s %s tarkvara?"
 msgid "Do you want to upgrade the package:\n"
 msgstr "Kas uuendad paketi:\n"
 
+#, fuzzy
+msgid "Dolby Digital"
+msgstr "Dolby Digital / DTS > stereo on"
+
 msgid "Dolby Digital downmix is now"
 msgstr "Dolby Digital / DTS > stereo on"
+
+msgid "Dolby Vision"
+msgstr ""
 
 msgid "Dominica"
 msgstr ""
@@ -5228,6 +5267,10 @@ msgstr "luba kanalite liigutamine"
 #, fuzzy
 msgid "Enable BT Audio"
 msgstr "Kasutusel"
+
+#, fuzzy
+msgid "Enable DmxCSA"
+msgstr "Luba"
 
 msgid "Enable EIT EPG"
 msgstr "Luba EIT EPG"
@@ -5558,10 +5601,6 @@ msgstr "Viga laienduse käivitamisel"
 
 msgid "Error formatting disk. The disk may be damaged"
 msgstr ""
-
-#, fuzzy, python-format
-msgid "Error getting link via %s/n%s"
-msgstr "Viga muudatuslogi hankimisel."
 
 msgid "Error reading webpage!"
 msgstr "Viga veebilehe lugemisel!"
@@ -6151,7 +6190,9 @@ msgid "Flashed:\t\t%s"
 msgstr "Flash"
 
 #, fuzzy, python-format
-msgid "Flashed:\t\t%s\n"
+msgid ""
+"Flashed:\t\t%s\n"
+"\n"
 msgstr "Flash"
 
 msgid "Flashing"
@@ -6442,6 +6483,9 @@ msgstr ""
 msgid "Gibraltar"
 msgstr ""
 
+msgid "GigaBlue optimized"
+msgstr ""
+
 msgid "Go down the list"
 msgstr "Liigu nimekirjas alla"
 
@@ -6688,13 +6732,25 @@ msgstr "PUNANE pikk"
 msgid "HDMI-IN Recording settings"
 msgstr "Salvestamise seaded"
 
+msgid "HDR OSD adjustment"
+msgstr ""
+
+msgid "HDR10"
+msgstr ""
+
 #, fuzzy
 msgid "HDR10 Support"
 msgstr "DLNA tugi"
 
+msgid "HDR10+"
+msgstr ""
+
 #, fuzzy
 msgid "HI-cleanup for external subtitles"
 msgstr "Väliste subtiitrite viiteaeg"
+
+msgid "HLG"
+msgstr ""
 
 #, fuzzy
 msgid "HLG Support"
@@ -6791,6 +6847,9 @@ msgstr "Peida veateated kanalivahetusel"
 
 msgid "Hierarchy info"
 msgstr "Hierarhia teave"
+
+msgid "High"
+msgstr ""
 
 msgid "High bitrate support"
 msgstr "Kõrge bitikiiruse tugi"
@@ -6927,9 +6986,6 @@ msgstr ""
 
 msgid "How many minutes do you want to record?"
 msgstr "Mitu minutit soovid salvestada?"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' resets the HW-descrambler slots and also bypasses the in-process CSA-ALT cache. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "Http(s) stream start delay"
 msgstr ""
@@ -7229,10 +7285,6 @@ msgid "Image:\t\t%s"
 msgstr "Kustutatud %s!"
 
 #, fuzzy
-msgid "Image: "
-msgstr "Kustutatud %s!"
-
-#, fuzzy
 msgid "ImageWizard"
 msgstr "Resolutsioon"
 
@@ -7322,7 +7374,8 @@ msgstr "Kaasa ECM http voogudesse"
 msgid "Include EIT in http streams"
 msgstr "Kaasa EIT http voogudesse"
 
-msgid "Incorrect type service for PiP!"
+#, fuzzy
+msgid "Incorrect service type for PiP!"
 msgstr "PiP ei tööta selle teenuse liigiga!"
 
 msgid "Increase time scale"
@@ -8210,6 +8263,9 @@ msgstr ""
 msgid "Madagascar"
 msgstr ""
 
+msgid "Magenta"
+msgstr ""
+
 #, fuzzy
 msgid "Main Menu"
 msgstr "Peamenüü"
@@ -8361,9 +8417,6 @@ msgstr "Suurim lubatud päevade arv:"
 #, fuzzy
 msgid "Maximum space used (MB):"
 msgstr "Suurim lubatud kettaruum (MB)"
-
-msgid "Maximum time to wait for the incoming data and descrambling keys (CW) before starting decoder. Usually both arrive much faster and this is only for special cases. *Restart E2 for changes to take effect."
-msgstr ""
 
 #, fuzzy
 msgid "May"
@@ -8962,6 +9015,9 @@ msgstr "Ei leitud (toetatud) DVDROM-i!"
 msgid "No - simple"
 msgstr "lihtne"
 
+msgid "No -check dmxcsa installation and Oscam status"
+msgstr ""
+
 msgid ""
 "No /hdd found !!\n"
 "Please make sure you have a HDD mounted.\n"
@@ -9208,6 +9264,10 @@ msgstr "Haakimata"
 
 msgid "Not Flashing"
 msgstr "Ei vilgu"
+
+#, fuzzy
+msgid "Not Installed"
+msgstr "Paigalda"
 
 msgid "Not Shown"
 msgstr "Ei näidata"
@@ -9494,6 +9554,10 @@ msgstr "OE muudatused"
 msgid "OpenHDF Full-Image Backupscript\n"
 msgstr ""
 
+#, fuzzy, python-format
+msgid "OpenSSL version:\t%s\n"
+msgstr "Uus versioon:"
+
 msgid "OpenVPN setup"
 msgstr "OpenVPN seaded"
 
@@ -9679,6 +9743,9 @@ msgstr ""
 #, fuzzy
 msgid "PLS Mode"
 msgstr "3D režiim"
+
+msgid "PLS Mode & PLS Code"
+msgstr ""
 
 msgid "PMT PID"
 msgstr "PMT PID"
@@ -9973,12 +10040,6 @@ msgstr "Esita eelmine"
 
 msgid "Play recorded movies..."
 msgstr "Näita salvestusi..."
-
-msgid "Play service with streamrelay"
-msgstr ""
-
-msgid "Play service without streamrelay"
-msgstr ""
 
 #, fuzzy
 msgid "Playlist"
@@ -11526,6 +11587,10 @@ msgstr "Vene"
 msgid "Russian Federation"
 msgstr ""
 
+#, fuzzy, python-format
+msgid "Rust version:\t\t%s\n"
+msgstr "Versioon:\t%s"
+
 msgid "Rwanda"
 msgstr ""
 
@@ -11553,6 +11618,10 @@ msgstr ""
 
 #, fuzzy
 msgid "SD"
+msgstr "SID"
+
+#, fuzzy
+msgid "SDR"
 msgstr "SID"
 
 msgid "SDcard switch ERROR! - H9 root files not transferred to SD card"
@@ -12011,9 +12080,6 @@ msgstr "Vali kaustad"
 msgid "Select how quickly the dish should move between satellites."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible). *Restart E2 for changes to take effect."
-msgstr ""
-
 msgid "Select how the satellite dish is set up. i.e. fixed dish, single LNB, DiSEqC switch, positioner, etc."
 msgstr ""
 
@@ -12099,6 +12165,9 @@ msgid "Select the User Band frequency to be assigned to this tuner. This is the 
 msgstr ""
 
 msgid "Select the User Band frequency to be assigned to this tuner. This is the frequency the SCR switch uses to pass the requested transponder to the tuner."
+msgstr ""
+
+msgid "Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time."
 msgstr ""
 
 msgid "Select the desired function and click on OK to assign it. Use CH+/- to toggle between the lists. Select an assigned function and click on OK to de-assign it."
@@ -12766,6 +12835,10 @@ msgid "Show CI messages"
 msgstr "Peida CI teated"
 
 #, fuzzy
+msgid "Show CW notifications"
+msgstr "Näita infot"
+
+#, fuzzy
 msgid "Show Channel List"
 msgstr "Kanalinimekiri"
 
@@ -13425,6 +13498,9 @@ msgstr "Näita lähtefaile (source)"
 msgid "Show/Hide focus bar"
 msgstr ""
 
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr ""
+
 msgid "Shows live tv or informations on LCD."
 msgstr ""
 
@@ -13670,9 +13746,9 @@ msgstr "Tarkvara uuendused"
 msgid "Software Update Settings"
 msgstr "Tarkvara uuendamise seaded"
 
-#, python-format
-msgid "Software descrambling version:\t%s %s\n"
-msgstr ""
+#, fuzzy, python-format
+msgid "Software descrambling:\t%s\n"
+msgstr "Tarkvara uuendamise seaded"
 
 msgid "Software management"
 msgstr "Tarkvara haldamine"
@@ -14291,10 +14367,6 @@ msgstr "Sümbolikiirus"
 msgid "Symbol rate & FEC"
 msgstr "Sümbolikiirus"
 
-#, fuzzy
-msgid "Sync Mode *"
-msgstr "3D režiim"
-
 msgid "Sync NTP every (minutes)"
 msgstr "Sükroniseeri NTP iga (minut)"
 
@@ -14307,9 +14379,6 @@ msgstr "Sükroniseeri aeg kasutades"
 #, fuzzy
 msgid "Synchronize systemtime using transponder or internet."
 msgstr "Sünkronineeri vastuvõtja aeg kasutades transponderit või internetti."
-
-msgid "Synchronous"
-msgstr ""
 
 msgid "Syrian Arab Republic"
 msgstr ""
@@ -14705,6 +14774,9 @@ msgstr ""
 "Otsustasid selle saate ajanihke failid salvestada, aga saade ei ole veel lõppenud\n"
 "Mida soovid teha?"
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current update may be unstable"
 msgstr "Praegune uuendus ei pruugi olla stabiilne"
 
@@ -14971,6 +15043,9 @@ msgid "This is a workaround for some devices there wakeup again after switching 
 msgstr ""
 
 msgid "This is the order in which DiSEqC commands are sent to the aerial system. The order must correspond exactly with the order the physical devices are arranged along the signal cable (starting from the receiver end)."
+msgstr ""
+
+msgid "This option adjusts SDR graphics and OSD colors while the HDMI output is in HDR mode."
 msgstr ""
 
 msgid "This option allows to reduce the block-noise in the picture. Obviously this is at the cost of the picture's sharpness."
@@ -15883,6 +15958,10 @@ msgstr "Aeglane"
 msgid "UHF/Slow long"
 msgstr "KOLLANE pikk"
 
+#, fuzzy, python-format
+msgid "UPX version:\t\t%s\n"
+msgstr "Versioon:\t%s"
+
 msgid "URL"
 msgstr ""
 
@@ -16271,9 +16350,6 @@ msgstr "Kasuta võimsuse mõõtmist"
 msgid "Use slim screen"
 msgstr "Kasuta väikest vaadet"
 
-msgid "Use streamrelay_whitelist file"
-msgstr ""
-
 msgid "Use the Left/Right buttons on your remote to adjust the size of the user interface. Left button decreases the size, Right increases the size."
 msgstr "Kasuta ekraanigraafika suuruse muutmiseks VASAK/PAREM nuppe. VASAK vähendab ja PAREM suurendab."
 
@@ -16486,6 +16562,10 @@ msgstr "S-video (Y/C)"
 msgid "Video Enhancement Settings"
 msgstr "Pildi paranduste sätted"
 
+#, fuzzy
+msgid "Video Output"
+msgstr "Video väljund"
+
 msgid "Video PID"
 msgstr "Video PID"
 
@@ -16549,9 +16629,6 @@ msgstr "Video režiim: %s"
 #, fuzzy
 msgid "Video mode: 2160p also not available"
 msgstr "Mõned laiendused pole saadaval:\n"
-
-msgid "Video output"
-msgstr "Video väljund"
 
 #, fuzzy
 msgid "Video output mode"
@@ -17017,9 +17094,6 @@ msgstr "Määrates 'jah', kuvatakse DVB subtiitrid horisontaalselt tsentreeritun
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
 msgstr "Määrates 'jah', kuvatakse DVB subtiitrid nende algsel asukohal."
 
-msgid "When enabled, graphical DVB subtitles will be displayed in yellow, instead of the original color."
-msgstr "Määrates 'jah', kuvatakse DVB subtiitrid nende tõelise värvi asemel kollasena."
-
 #, fuzzy
 msgid "When enabled, it is possible to leave the movieplayer with exit."
 msgstr "Määrates 'jah', on võimalik peatada filmi esitus EXIT nupuga."
@@ -17092,6 +17166,9 @@ msgstr ""
 #, fuzzy
 msgid "When enabled, timeshift starts automatically in background after specified time."
 msgstr "Määrates 'jah', käivitub ajanihe automaatselt pärast määratud aja möödumist."
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
+msgstr ""
 
 msgid "When enabled, use DHCP for the IP configuration."
 msgstr "Määrates 'jah', kasutatakse IP aadressi määramiseks DHCP-d."
@@ -17266,9 +17343,6 @@ msgstr "Aasta"
 
 msgid "Yellow"
 msgstr "KOLLANE"
-
-msgid "Yellow DVB subtitles"
-msgstr "Kollased DVB subtiitrid"
 
 msgid "Yellow long"
 msgstr "KOLLANE pikk"
@@ -18150,9 +18224,6 @@ msgstr "ära tee midagi"
 msgid "documentary"
 msgstr "dokumentaal"
 
-msgid "dolby"
-msgstr ""
-
 msgid "don't descramble, record ecm"
 msgstr "ära dekodeeri, salvesta ecm"
 
@@ -18431,9 +18502,6 @@ msgstr ""
 "saadeti ViX beta tiimile.\n"
 "palun osunda "
 
-msgid "hdr10"
-msgstr ""
-
 msgid "height"
 msgstr "kõrgus"
 
@@ -18447,15 +18515,9 @@ msgstr ""
 msgid "hide entry"
 msgstr "Taimeri sisestus"
 
-msgid "high"
-msgstr ""
-
 #, fuzzy
 msgid "highest Resolution"
 msgstr "Ekraanilahutus"
-
-msgid "hlg"
-msgstr ""
 
 msgid "hops:"
 msgstr "hops:"
@@ -18978,9 +19040,6 @@ msgstr "otsingu seis"
 
 msgid "science fiction/fantasy/horror"
 msgstr "ulme/fantaasia/õudus"
-
-msgid "sdr"
-msgstr ""
 
 msgid "second cable of motorized LNB"
 msgstr "mootoriga LNB teine kaabel"

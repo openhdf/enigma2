@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxbox-enigma 0.0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 18:52+0200\n"
+"POT-Creation-Date: 2026-12-21 19:37+0100\n"
 "PO-Revision-Date: 2019-08-27 05:24+0200\n"
 "Last-Translator: Andy Blackburn <andyblac@icloud.com>\n"
 "Language-Team: Mediavox, robertut <info@mediavox.hu, robertut@yahoo.com>\n"
@@ -1125,6 +1125,12 @@ msgstr "2"
 msgid "4 GB"
 msgstr ""
 
+#, python-format
+msgid ""
+"4097 iptv player:\t\t%s\n"
+"\n"
+msgstr ""
+
 msgid "420"
 msgstr ""
 
@@ -1290,6 +1296,9 @@ msgstr ""
 msgid "A background update check is in progress, please wait a few minutes and try again."
 msgstr ""
 
+msgid "A color filter can be used for better readability of DVB subtitles."
+msgstr ""
+
 #, python-format
 msgid ""
 "A configuration file (%s) has been modified since it was installed.\n"
@@ -1304,6 +1313,12 @@ msgid ""
 msgstr ""
 "A telepítés óta a (%s) konfigurációs fájl módosítva lett.\n"
 "Meg akarja tartani az Ön verzióját?"
+
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
 
 msgid "A file from media is in use!"
 msgstr ""
@@ -1366,6 +1381,9 @@ msgid ""
 msgstr ""
 "Egy befejezett időzítés ki akarja kapcsolni\n"
 "a készüléket. Engedélyezi?"
+
+msgid "A full reboot is needed for this change. Reboot now?"
+msgstr ""
 
 msgid "A graphical EPG for all services of an specific bouquet"
 msgstr ""
@@ -1825,9 +1843,6 @@ msgid "After pressing OK, please wait!"
 msgstr ""
 "\n"
 "Az OK gomb lenyomása után, kérem, várjon!"
-
-msgid "Aggressive"
-msgstr ""
 
 msgid "Aland Islands"
 msgstr ""
@@ -2808,6 +2823,11 @@ msgstr ""
 msgid "British Indian Ocean Territory"
 msgstr ""
 
+#
+#, fuzzy
+msgid "Broadcom default"
+msgstr "Alapértelmezett"
+
 msgid "Brunei Darussalam"
 msgstr ""
 
@@ -2986,6 +3006,9 @@ msgstr ""
 #
 msgid "CVBS"
 msgstr "CVBS"
+
+msgid "CW delay compensation"
+msgstr ""
 
 msgid "CaID: "
 msgstr ""
@@ -3531,9 +3554,6 @@ msgid "Choose whether multi channel sound tracks should be output as PCM."
 msgstr ""
 
 msgid "Choose whether or not to show an icon when a motorized dish is moving."
-msgstr ""
-
-msgid "Choose whether to use the streamrelay_whitelist file. The whitelist file should be disabled if you are using softcsa."
 msgstr ""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
@@ -4154,6 +4174,9 @@ msgstr "kijelölt műhold törlése"
 msgid "Connected to"
 msgstr "Csatlakoztatva ehhez: "
 
+msgid "Connected transcoding, limit - no PiP!"
+msgstr ""
+
 msgid "Connected: "
 msgstr ""
 
@@ -4486,6 +4509,9 @@ msgstr ""
 msgid "Cutlist editor..."
 msgstr "Film-vágó..."
 
+msgid "Cyan"
+msgstr ""
+
 #
 #, fuzzy
 msgid "Cycle Picture In Picture"
@@ -4567,6 +4593,10 @@ msgstr "Felirat kiválasztása"
 msgid "DVB subtitle black transparency"
 msgstr "DVB felirat fekete-áttetszőssége"
 
+#, fuzzy
+msgid "DVB subtitles color filter"
+msgstr "Teletext felirat színe"
+
 msgid "DVB-C"
 msgstr ""
 
@@ -4638,10 +4668,7 @@ msgstr ""
 msgid "Decibel"
 msgstr ""
 
-msgid "Decoder Release Strategy *"
-msgstr ""
-
-msgid "Decoder Start Timeout *"
+msgid "Decoder start delay"
 msgstr ""
 
 #
@@ -4729,6 +4756,9 @@ msgid "Delay when closing a stream relay service before reallocating the tuner f
 msgstr ""
 
 msgid "Delay:"
+msgstr ""
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
 msgstr ""
 
 #
@@ -5070,7 +5100,8 @@ msgid "Disk temperature: unknown"
 msgstr ""
 
 #
-msgid "Display 16:9 content as"
+#, fuzzy
+msgid "Display 16:9 Content as"
 msgstr "16:9 tartalom megjelenítése:"
 
 #
@@ -5079,11 +5110,13 @@ msgid "Display 3D confirmation"
 msgstr "4:3 tartalom megjelenítése:"
 
 #
-msgid "Display 4:3 content as"
+#, fuzzy
+msgid "Display 4:3 Content as"
 msgstr "4:3 tartalom megjelenítése:"
 
 #
-msgid "Display >16:9 content as"
+#, fuzzy
+msgid "Display >16:9 Content as"
 msgstr "16:9-nél szélesebb tartalom megjelenítése:"
 
 #
@@ -5354,7 +5387,13 @@ msgstr "Szeretné visszaállítani a beállításait?"
 msgid "Do you want to upgrade the package:\n"
 msgstr "Biztos benne, hogy frissíteni szeretné ezt a csomagot:\n"
 
+msgid "Dolby Digital"
+msgstr ""
+
 msgid "Dolby Digital downmix is now"
+msgstr ""
+
+msgid "Dolby Vision"
 msgstr ""
 
 msgid "Dominica"
@@ -5688,6 +5727,11 @@ msgstr "mozgatási mód engedélyezése"
 #
 #, fuzzy
 msgid "Enable BT Audio"
+msgstr "Engedélyezve"
+
+#
+#, fuzzy
+msgid "Enable DmxCSA"
 msgstr "Engedélyezve"
 
 msgid "Enable EIT EPG"
@@ -6037,10 +6081,6 @@ msgid "Error executing plugin"
 msgstr "Plugin indítási hiba"
 
 msgid "Error formatting disk. The disk may be damaged"
-msgstr ""
-
-#, python-format
-msgid "Error getting link via %s/n%s"
 msgstr ""
 
 msgid "Error reading webpage!"
@@ -6702,7 +6742,9 @@ msgstr "Flash"
 
 #
 #, fuzzy, python-format
-msgid "Flashed:\t\t%s\n"
+msgid ""
+"Flashed:\t\t%s\n"
+"\n"
 msgstr "Flash"
 
 msgid "Flashing"
@@ -7023,6 +7065,9 @@ msgstr ""
 msgid "Gibraltar"
 msgstr ""
 
+msgid "GigaBlue optimized"
+msgstr ""
+
 msgid "Go down the list"
 msgstr ""
 
@@ -7289,12 +7334,24 @@ msgstr ""
 msgid "HDMI-IN Recording settings"
 msgstr ""
 
+msgid "HDR OSD adjustment"
+msgstr ""
+
+msgid "HDR10"
+msgstr ""
+
 msgid "HDR10 Support"
+msgstr ""
+
+msgid "HDR10+"
 msgstr ""
 
 #, fuzzy
 msgid "HI-cleanup for external subtitles"
 msgstr "Teletext felirat átrendezése"
+
+msgid "HLG"
+msgstr ""
 
 msgid "HLG Support"
 msgstr ""
@@ -7402,6 +7459,9 @@ msgstr "Csatornaváltási hibák elrejtése"
 
 msgid "Hierarchy info"
 msgstr "Hierarchikus mód"
+
+msgid "High"
+msgstr ""
 
 #
 msgid "High bitrate support"
@@ -7544,9 +7604,6 @@ msgstr ""
 #
 msgid "How many minutes do you want to record?"
 msgstr "Hány percet szeretne felvenni?"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' resets the HW-descrambler slots and also bypasses the in-process CSA-ALT cache. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "Http(s) stream start delay"
 msgstr ""
@@ -7836,11 +7893,6 @@ msgstr ""
 msgid "Image:\t\t%s"
 msgstr "Felvétel kiválasztása"
 
-#
-#, fuzzy
-msgid "Image: "
-msgstr "Felvétel kiválasztása"
-
 msgid "ImageWizard"
 msgstr ""
 
@@ -7935,7 +7987,7 @@ msgstr ""
 msgid "Include EIT in http streams"
 msgstr ""
 
-msgid "Incorrect type service for PiP!"
+msgid "Incorrect service type for PiP!"
 msgstr ""
 
 msgid "Increase time scale"
@@ -8959,6 +9011,9 @@ msgstr ""
 msgid "Madagascar"
 msgstr ""
 
+msgid "Magenta"
+msgstr ""
+
 #
 #, fuzzy
 msgid "Main Menu"
@@ -9127,9 +9182,6 @@ msgid "Maximum number of days in EPG"
 msgstr ""
 
 msgid "Maximum space used (MB):"
-msgstr ""
-
-msgid "Maximum time to wait for the incoming data and descrambling keys (CW) before starting decoder. Usually both arrive much faster and this is only for special cases. *Restart E2 for changes to take effect."
 msgstr ""
 
 #
@@ -9828,6 +9880,9 @@ msgstr "Nincs (támogatott) DVD ROM!"
 msgid "No - simple"
 msgstr "szimpla"
 
+msgid "No -check dmxcsa installation and Oscam status"
+msgstr ""
+
 msgid ""
 "No /hdd found !!\n"
 "Please make sure you have a HDD mounted.\n"
@@ -10121,6 +10176,11 @@ msgstr "Felh. által megadva"
 msgid "Not Flashing"
 msgstr ""
 
+#
+#, fuzzy
+msgid "Not Installed"
+msgstr "Telepítés"
+
 msgid "Not Shown"
 msgstr ""
 
@@ -10410,6 +10470,11 @@ msgstr ""
 msgid "OpenHDF Full-Image Backupscript\n"
 msgstr ""
 
+#
+#, fuzzy, python-format
+msgid "OpenSSL version:\t%s\n"
+msgstr "Új verzió:"
+
 msgid "OpenVPN setup"
 msgstr ""
 
@@ -10594,6 +10659,9 @@ msgid "PLS Code"
 msgstr ""
 
 msgid "PLS Mode"
+msgstr ""
+
+msgid "PLS Mode & PLS Code"
 msgstr ""
 
 msgid "PMT PID"
@@ -10938,12 +11006,6 @@ msgstr ""
 #
 msgid "Play recorded movies..."
 msgstr "Felvett filmek lejátszása..."
-
-msgid "Play service with streamrelay"
-msgstr ""
-
-msgid "Play service without streamrelay"
-msgstr ""
 
 #
 #, fuzzy
@@ -12742,6 +12804,11 @@ msgstr "Orosz"
 msgid "Russian Federation"
 msgstr ""
 
+#
+#, fuzzy, python-format
+msgid "Rust version:\t\t%s\n"
+msgstr "Új verzió:"
+
 msgid "Rwanda"
 msgstr ""
 
@@ -12770,6 +12837,9 @@ msgid "SCR timing adjustment, in conjunction with SCR socket and operation of se
 msgstr ""
 
 msgid "SD"
+msgstr ""
+
+msgid "SDR"
 msgstr ""
 
 msgid "SDcard switch ERROR! - H9 root files not transferred to SD card"
@@ -13295,9 +13365,6 @@ msgstr ""
 msgid "Select how quickly the dish should move between satellites."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible). *Restart E2 for changes to take effect."
-msgstr ""
-
 msgid "Select how the satellite dish is set up. i.e. fixed dish, single LNB, DiSEqC switch, positioner, etc."
 msgstr ""
 
@@ -13395,6 +13462,9 @@ msgid "Select the User Band frequency to be assigned to this tuner. This is the 
 msgstr ""
 
 msgid "Select the User Band frequency to be assigned to this tuner. This is the frequency the SCR switch uses to pass the requested transponder to the tuner."
+msgstr ""
+
+msgid "Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time."
 msgstr ""
 
 msgid "Select the desired function and click on OK to assign it. Use CH+/- to toggle between the lists. Select an assigned function and click on OK to de-assign it."
@@ -14094,6 +14164,11 @@ msgstr "Bővítmények megtekintése..."
 #, fuzzy
 msgid "Show CI messages"
 msgstr "CI-üzenetek elrejtése"
+
+#
+#, fuzzy
+msgid "Show CW notifications"
+msgstr "Info-sor megjelenítése"
 
 msgid "Show Channel List"
 msgstr ""
@@ -14833,6 +14908,9 @@ msgstr "Animáció megjelenítése amikor a szoftver foglalt"
 msgid "Show/Hide focus bar"
 msgstr ""
 
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr ""
+
 msgid "Shows live tv or informations on LCD."
 msgstr ""
 
@@ -15133,9 +15211,10 @@ msgstr ""
 msgid "Software Update Settings"
 msgstr "Szoftver frissítés"
 
-#, python-format
-msgid "Software descrambling version:\t%s %s\n"
-msgstr ""
+#
+#, fuzzy, python-format
+msgid "Software descrambling:\t%s\n"
+msgstr "Szoftver frissítés"
 
 #
 msgid "Software management"
@@ -15841,9 +15920,6 @@ msgstr "Symbólumsebesség"
 msgid "Symbol rate & FEC"
 msgstr "Symbólumsebesség"
 
-msgid "Sync Mode *"
-msgstr ""
-
 msgid "Sync NTP every (minutes)"
 msgstr ""
 
@@ -15854,9 +15930,6 @@ msgid "Sync time using"
 msgstr ""
 
 msgid "Synchronize systemtime using transponder or internet."
-msgstr ""
-
-msgid "Synchronous"
 msgstr ""
 
 msgid "Syrian Arab Republic"
@@ -16270,6 +16343,9 @@ msgid ""
 "What do you want to do ?"
 msgstr ""
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current update may be unstable"
 msgstr ""
 
@@ -16554,6 +16630,9 @@ msgid "This is a workaround for some devices there wakeup again after switching 
 msgstr ""
 
 msgid "This is the order in which DiSEqC commands are sent to the aerial system. The order must correspond exactly with the order the physical devices are arranged along the signal cable (starting from the receiver end)."
+msgstr ""
+
+msgid "This option adjusts SDR graphics and OSD colors while the HDMI output is in HDR mode."
 msgstr ""
 
 msgid "This option allows to reduce the block-noise in the picture. Obviously this is at the cost of the picture's sharpness."
@@ -17518,6 +17597,11 @@ msgstr "Lassú"
 msgid "UHF/Slow long"
 msgstr ""
 
+#
+#, fuzzy, python-format
+msgid "UPX version:\t\t%s\n"
+msgstr "Új verzió:"
+
 msgid "URL"
 msgstr ""
 
@@ -17936,9 +18020,6 @@ msgstr "Teljesítmény-felvétel mérése"
 msgid "Use slim screen"
 msgstr ""
 
-msgid "Use streamrelay_whitelist file"
-msgstr ""
-
 msgid "Use the Left/Right buttons on your remote to adjust the size of the user interface. Left button decreases the size, Right increases the size."
 msgstr ""
 
@@ -18171,6 +18252,11 @@ msgstr "S-Video"
 msgid "Video Enhancement Settings"
 msgstr ""
 
+#
+#, fuzzy
+msgid "Video Output"
+msgstr "Video mód kiválasztás"
+
 msgid "Video PID"
 msgstr ""
 
@@ -18242,9 +18328,6 @@ msgstr "Video mód kiválasztás"
 #, fuzzy
 msgid "Video mode: 2160p also not available"
 msgstr "Egyes pluginek nem elérhetőek:\n"
-
-msgid "Video output"
-msgstr ""
 
 #
 #, fuzzy
@@ -18750,9 +18833,6 @@ msgstr ""
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
 msgstr ""
 
-msgid "When enabled, graphical DVB subtitles will be displayed in yellow, instead of the original color."
-msgstr ""
-
 msgid "When enabled, it is possible to leave the movieplayer with exit."
 msgstr ""
 
@@ -18820,6 +18900,9 @@ msgid "When enabled, this setting has more weight than 'Preferred tuner for reco
 msgstr ""
 
 msgid "When enabled, timeshift starts automatically in background after specified time."
+msgstr ""
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
 msgstr ""
 
 msgid "When enabled, use DHCP for the IP configuration."
@@ -19001,9 +19084,6 @@ msgstr "Év"
 #, fuzzy
 msgid "Yellow"
 msgstr "sárga"
-
-msgid "Yellow DVB subtitles"
-msgstr "Sárga DVB felirat"
 
 msgid "Yellow long"
 msgstr ""
@@ -19957,9 +20037,6 @@ msgstr "ne csináljon semmit"
 msgid "documentary"
 msgstr ""
 
-msgid "dolby"
-msgstr ""
-
 msgid "don't descramble, record ecm"
 msgstr ""
 
@@ -20261,9 +20338,6 @@ msgid ""
 "please quote"
 msgstr ""
 
-msgid "hdr10"
-msgstr ""
-
 msgid "height"
 msgstr ""
 
@@ -20278,16 +20352,10 @@ msgstr ""
 msgid "hide entry"
 msgstr "Időzítés megadása"
 
-msgid "high"
-msgstr ""
-
 #
 #, fuzzy
 msgid "highest Resolution"
 msgstr "Felbontás"
-
-msgid "hlg"
-msgstr ""
 
 msgid "hops:"
 msgstr ""
@@ -20895,9 +20963,6 @@ msgid "scan state"
 msgstr "keresési állapot"
 
 msgid "science fiction/fantasy/horror"
-msgstr ""
-
-msgid "sdr"
 msgstr ""
 
 #

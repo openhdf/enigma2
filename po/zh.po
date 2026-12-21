@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: openhdf-6.5             enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 18:52+0200\n"
+"POT-Creation-Date: 2026-12-21 19:37+0100\n"
 "PO-Revision-Date: 2021-08-04 21:52+0800\n"
 "Last-Translator: 孤独之剑 < haotzyy1970@163.com>\n"
 "Language-Team: 孤独之剑< haotzyy1970@163.com>\n"
@@ -1063,6 +1063,12 @@ msgstr "4"
 msgid "4 GB"
 msgstr "4 GB"
 
+#, python-format
+msgid ""
+"4097 iptv player:\t\t%s\n"
+"\n"
+msgstr ""
+
 msgid "420"
 msgstr "420"
 
@@ -1212,6 +1218,9 @@ msgstr ""
 msgid "A background update check is in progress, please wait a few minutes and try again."
 msgstr "正在进行后台更新检查,请稍候几分钟,然后重试."
 
+msgid "A color filter can be used for better readability of DVB subtitles."
+msgstr ""
+
 #, python-format
 msgid ""
 "A configuration file (%s) has been modified since it was installed.\n"
@@ -1227,6 +1236,12 @@ msgid ""
 msgstr ""
 "安装后修改了配置文件 (%s) .\n"
 "是否定保持您的版本?"
+
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
 
 msgid "A file from media is in use!"
 msgstr ""
@@ -1280,6 +1295,9 @@ msgid ""
 msgstr ""
 "完成的录制定时器要关闭\n"
 "您的 %s %s. 是否现在关闭?"
+
+msgid "A full reboot is needed for this change. Reboot now?"
+msgstr ""
 
 msgid "A graphical EPG for all services of an specific bouquet"
 msgstr "用于特定自定义分组的所有频道的图形化EPG"
@@ -1662,9 +1680,6 @@ msgstr "事件后"
 
 msgid "After pressing OK, please wait!"
 msgstr "按OK键后,请稍候!"
-
-msgid "Aggressive"
-msgstr ""
 
 msgid "Aland Islands"
 msgstr "奥兰群岛"
@@ -2562,6 +2577,10 @@ msgstr "亮度(待机状态)"
 msgid "British Indian Ocean Territory"
 msgstr "英属印度洋领土"
 
+#, fuzzy
+msgid "Broadcom default"
+msgstr "默认"
+
 msgid "Brunei Darussalam"
 msgstr "文莱达鲁萨兰国"
 
@@ -2733,6 +2752,9 @@ msgstr "处理器: %s"
 
 msgid "CVBS"
 msgstr "CVBS信号"
+
+msgid "CW delay compensation"
+msgstr ""
 
 msgid "CaID: "
 msgstr "CaID: "
@@ -3258,9 +3280,6 @@ msgstr "选择是否应该输出多路声道的PCM."
 
 msgid "Choose whether or not to show an icon when a motorized dish is moving."
 msgstr "极轴移动时选择是否显示图标."
-
-msgid "Choose whether to use the streamrelay_whitelist file. The whitelist file should be disabled if you are using softcsa."
-msgstr ""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
 msgstr "选择要显示的菜单/设置的级别.'专家'级显示所有项目."
@@ -3821,6 +3840,9 @@ msgstr "连接卫星"
 msgid "Connected to"
 msgstr "连接到"
 
+msgid "Connected transcoding, limit - no PiP!"
+msgstr ""
+
 msgid "Connected: "
 msgstr "连接: "
 
@@ -4103,6 +4125,9 @@ msgstr "编辑列表编辑器"
 msgid "Cutlist editor..."
 msgstr "编辑列表编辑器..."
 
+msgid "Cyan"
+msgstr ""
+
 #, fuzzy
 msgid "Cycle Picture In Picture"
 msgstr "移动画中画"
@@ -4183,6 +4208,10 @@ msgstr "字幕 长按"
 msgid "DVB subtitle black transparency"
 msgstr "DVB字幕黑色透明"
 
+#, fuzzy
+msgid "DVB subtitles color filter"
+msgstr "外挂字幕的颜色"
+
 msgid "DVB-C"
 msgstr "DVB-C"
 
@@ -4241,10 +4270,7 @@ msgstr "十二月"
 msgid "Decibel"
 msgstr "分贝"
 
-msgid "Decoder Release Strategy *"
-msgstr ""
-
-msgid "Decoder Start Timeout *"
+msgid "Decoder start delay"
 msgstr ""
 
 msgid "Deep Standby"
@@ -4316,6 +4342,9 @@ msgstr ""
 
 msgid "Delay:"
 msgstr "延时:"
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
+msgstr ""
 
 msgid "Delete"
 msgstr "删除"
@@ -4601,16 +4630,19 @@ msgstr "硬盘温度: %s"
 msgid "Disk temperature: unknown"
 msgstr "硬盘温度:未知"
 
-msgid "Display 16:9 content as"
+#, fuzzy
+msgid "Display 16:9 Content as"
 msgstr "显示 16:9 内容"
 
 msgid "Display 3D confirmation"
 msgstr "显示 3D 确认"
 
-msgid "Display 4:3 content as"
+#, fuzzy
+msgid "Display 4:3 Content as"
 msgstr "显示 4:3 内容"
 
-msgid "Display >16:9 content as"
+#, fuzzy
+msgid "Display >16:9 Content as"
 msgstr "显示 > 16:9 内容"
 
 msgid "Display Settings"
@@ -4838,8 +4870,15 @@ msgstr "您确定更新您的 %s %s?"
 msgid "Do you want to upgrade the package:\n"
 msgstr "您确定升级软件包:\n"
 
+#, fuzzy
+msgid "Dolby Digital"
+msgstr "杜比数字混音是现在"
+
 msgid "Dolby Digital downmix is now"
 msgstr "杜比数字混音是现在"
+
+msgid "Dolby Vision"
+msgstr ""
 
 msgid "Dominica"
 msgstr "多米尼加"
@@ -5139,6 +5178,10 @@ msgstr "启用录制"
 
 #, fuzzy
 msgid "Enable BT Audio"
+msgstr "启用"
+
+#, fuzzy
+msgid "Enable DmxCSA"
 msgstr "启用"
 
 msgid "Enable EIT EPG"
@@ -5461,13 +5504,6 @@ msgstr "执行插件错误"
 
 msgid "Error formatting disk. The disk may be damaged"
 msgstr "格式化磁盘错误.磁盘可能损坏"
-
-#, fuzzy, python-format
-msgid "Error getting link via %s/n%s"
-msgstr ""
-"下载镜像时出错\n"
-"%s\n"
-"%s"
 
 msgid "Error reading webpage!"
 msgstr "读取网页错误!"
@@ -6045,7 +6081,9 @@ msgid "Flashed:\t\t%s"
 msgstr "刷写时间:\t%s"
 
 #, fuzzy, python-format
-msgid "Flashed:\t\t%s\n"
+msgid ""
+"Flashed:\t\t%s\n"
+"\n"
 msgstr "刷写:\t%s\n"
 
 msgid "Flashing"
@@ -6329,6 +6367,9 @@ msgstr "加纳"
 msgid "Gibraltar"
 msgstr ""
 
+msgid "GigaBlue optimized"
+msgstr ""
+
 msgid "Go down the list"
 msgstr "下拉列表"
 
@@ -6559,11 +6600,24 @@ msgstr "HDMI接收 长按"
 msgid "HDMI-IN Recording settings"
 msgstr "HDMI-IN录制设置"
 
+#, fuzzy
+msgid "HDR OSD adjustment"
+msgstr "OSD菜单调整"
+
+msgid "HDR10"
+msgstr ""
+
 msgid "HDR10 Support"
 msgstr "HDR10支持"
 
+msgid "HDR10+"
+msgstr ""
+
 msgid "HI-cleanup for external subtitles"
 msgstr "清除外部字幕"
+
+msgid "HLG"
+msgstr ""
 
 msgid "HLG Support"
 msgstr "HLG支持"
@@ -6650,6 +6704,9 @@ msgstr "把错误隐藏"
 
 msgid "Hierarchy info"
 msgstr "层次信息"
+
+msgid "High"
+msgstr ""
 
 msgid "High bitrate support"
 msgstr "支持高码率"
@@ -6776,9 +6833,6 @@ msgstr "3D模式应显示多长时间(秒).0为无."
 
 msgid "How many minutes do you want to record?"
 msgstr "您要多少分钟的录制?"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' resets the HW-descrambler slots and also bypasses the in-process CSA-ALT cache. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "Http(s) stream start delay"
 msgstr ""
@@ -7070,10 +7124,6 @@ msgid "Image:\t\t%s"
 msgstr "镜像:\t%s"
 
 #, fuzzy
-msgid "Image: "
-msgstr "镜像:\t%s"
-
-#, fuzzy
 msgid "ImageWizard"
 msgstr "视频向导"
 
@@ -7163,7 +7213,8 @@ msgstr "包括ECM HTTP流"
 msgid "Include EIT in http streams"
 msgstr "包括EIT HTTP流"
 
-msgid "Incorrect type service for PiP!"
+#, fuzzy
+msgid "Incorrect service type for PiP!"
 msgstr "画中画(PiP)的类型频道错误!"
 
 msgid "Increase time scale"
@@ -8021,6 +8072,9 @@ msgstr "马其顿"
 msgid "Madagascar"
 msgstr "马达加斯加"
 
+msgid "Magenta"
+msgstr ""
+
 msgid "Main Menu"
 msgstr "主菜单"
 
@@ -8163,9 +8217,6 @@ msgstr "EPG保存最大天数"
 
 msgid "Maximum space used (MB):"
 msgstr "使用的最大空间(MB):"
-
-msgid "Maximum time to wait for the incoming data and descrambling keys (CW) before starting decoder. Usually both arrive much faster and this is only for special cases. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "May"
 msgstr "五月"
@@ -8746,6 +8797,9 @@ msgstr "没有(支持)DVDROM发现!"
 msgid "No - simple"
 msgstr "简单"
 
+msgid "No -check dmxcsa installation and Oscam status"
+msgstr ""
+
 msgid ""
 "No /hdd found !!\n"
 "Please make sure you have a HDD mounted.\n"
@@ -8996,6 +9050,10 @@ msgstr "未启用"
 
 msgid "Not Flashing"
 msgstr "不刷写"
+
+#, fuzzy
+msgid "Not Installed"
+msgstr "安装"
 
 msgid "Not Shown"
 msgstr "不显示"
@@ -9273,6 +9331,10 @@ msgstr "openhdf E2的变化"
 msgid "OpenHDF Full-Image Backupscript\n"
 msgstr "OpenHDF完整映像备份脚本\n"
 
+#, fuzzy, python-format
+msgid "OpenSSL version:\t%s\n"
+msgstr "新版本:"
+
 msgid "OpenVPN setup"
 msgstr "OpenVPN设置"
 
@@ -9440,6 +9502,9 @@ msgstr "PLS码"
 
 msgid "PLS Mode"
 msgstr "PLS模式"
+
+msgid "PLS Mode & PLS Code"
+msgstr ""
 
 msgid "PMT PID"
 msgstr "PMT PID"
@@ -9716,12 +9781,6 @@ msgstr "播放之前"
 
 msgid "Play recorded movies..."
 msgstr "播放录制的电影..."
-
-msgid "Play service with streamrelay"
-msgstr ""
-
-msgid "Play service without streamrelay"
-msgstr ""
 
 msgid "Playlist"
 msgstr "播放列表"
@@ -11211,6 +11270,10 @@ msgstr "俄语"
 msgid "Russian Federation"
 msgstr "俄罗斯联邦"
 
+#, fuzzy, python-format
+msgid "Rust version:\t\t%s\n"
+msgstr "HDF版本:\tV%s"
+
 msgid "Rwanda"
 msgstr "卢旺达"
 
@@ -11236,6 +11299,10 @@ msgid "SCR timing adjustment, in conjunction with SCR socket and operation of se
 msgstr "结合SCR接收器调整SCR定时,并使用一根电缆操作多个SCR装置."
 
 msgid "SD"
+msgstr "标清"
+
+#, fuzzy
+msgid "SDR"
 msgstr "标清"
 
 msgid "SDcard switch ERROR! - H9 root files not transferred to SD card"
@@ -11681,9 +11748,6 @@ msgstr "选择文件夹"
 msgid "Select how quickly the dish should move between satellites."
 msgstr "选择天线在卫星之间移动的速度."
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible). *Restart E2 for changes to take effect."
-msgstr ""
-
 msgid "Select how the satellite dish is set up. i.e. fixed dish, single LNB, DiSEqC switch, positioner, etc."
 msgstr "选择卫星天线的设置方式.即固定盘,单LNB,DISEQC开关,定位器等."
 
@@ -11765,6 +11829,9 @@ msgstr "选择要分配给此调谐器的用户频带频率.这是SCR开关或SC
 
 msgid "Select the User Band frequency to be assigned to this tuner. This is the frequency the SCR switch uses to pass the requested transponder to the tuner."
 msgstr "选择要分配给此调谐器的用户频带频率.这是SCR开关用于将请求的收发器传送到调谐器的频率."
+
+msgid "Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time."
+msgstr ""
 
 msgid "Select the desired function and click on OK to assign it. Use CH+/- to toggle between the lists. Select an assigned function and click on OK to de-assign it."
 msgstr "选择所需的功能,点击确定,分配.使用CH+/-之间切换的列表.选择一个指定的功能,点击OK去分配."
@@ -12396,6 +12463,10 @@ msgstr "显示CCcam扩展?"
 msgid "Show CI messages"
 msgstr "显示CI信息"
 
+#, fuzzy
+msgid "Show CW notifications"
+msgstr "显示信息栏picons"
+
 msgid "Show Channel List"
 msgstr "显示频道列表"
 
@@ -12970,6 +13041,9 @@ msgstr "显示链接模块包"
 msgid "Show/Hide focus bar"
 msgstr ""
 
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr ""
+
 msgid "Shows live tv or informations on LCD."
 msgstr "显示电视或液晶电视上的信息."
 
@@ -13201,9 +13275,9 @@ msgstr "软件更新"
 msgid "Software Update Settings"
 msgstr "软件更新设置"
 
-#, python-format
-msgid "Software descrambling version:\t%s %s\n"
-msgstr ""
+#, fuzzy, python-format
+msgid "Software descrambling:\t%s\n"
+msgstr "软件更新设置"
 
 msgid "Software management"
 msgstr "软件管理"
@@ -13782,10 +13856,6 @@ msgstr "符号率"
 msgid "Symbol rate & FEC"
 msgstr "符号率"
 
-#, fuzzy
-msgid "Sync Mode *"
-msgstr "PLS模式"
-
 msgid "Sync NTP every (minutes)"
 msgstr "同步因特网时间(分钟/每)"
 
@@ -13797,9 +13867,6 @@ msgstr "同步时间选择"
 
 msgid "Synchronize systemtime using transponder or internet."
 msgstr "同步系统时间使用转发器或互联网."
-
-msgid "Synchronous"
-msgstr ""
 
 msgid "Syrian Arab Republic"
 msgstr "阿拉伯叙利亚共和国"
@@ -14174,6 +14241,9 @@ msgstr ""
 "在时移缓冲时间设置超过指定的限制.\n"
 "您想做什么?"
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current update may be unstable"
 msgstr "当前的更新可能是不稳定的"
 
@@ -14438,6 +14508,9 @@ msgstr "这是一些设备在切换到待机状态后再次唤醒 的解决方�
 
 msgid "This is the order in which DiSEqC commands are sent to the aerial system. The order must correspond exactly with the order the physical devices are arranged along the signal cable (starting from the receiver end)."
 msgstr "这是DiSEqC命令发送到天线系统的顺序.顺序必须与沿信号电缆(从接收器端开始)布置物理设备的顺序完全一致."
+
+msgid "This option adjusts SDR graphics and OSD colors while the HDMI output is in HDR mode."
+msgstr ""
 
 msgid "This option allows to reduce the block-noise in the picture. Obviously this is at the cost of the picture's sharpness."
 msgstr "此选项允许在图片中减少块噪声.显然,这是在图片的清晰度的成本."
@@ -15291,6 +15364,10 @@ msgstr "超高频/慢"
 msgid "UHF/Slow long"
 msgstr "超高频/慢 长按"
 
+#, fuzzy, python-format
+msgid "UPX version:\t\t%s\n"
+msgstr "HDF版本:\tV%s"
+
 msgid "URL"
 msgstr "URL地址"
 
@@ -15678,9 +15755,6 @@ msgstr "使用功率测量"
 msgid "Use slim screen"
 msgstr "使用超薄屏幕"
 
-msgid "Use streamrelay_whitelist file"
-msgstr ""
-
 msgid "Use the Left/Right buttons on your remote to adjust the size of the user interface. Left button decreases the size, Right increases the size."
 msgstr "使用遥控器上的左/右按钮来调整用户界面的大小.左键减小大小,右键增加大小."
 
@@ -15880,6 +15954,10 @@ msgstr "视频设置"
 msgid "Video Enhancement Settings"
 msgstr "视频增强设置"
 
+#, fuzzy
+msgid "Video Output"
+msgstr "视频输出"
+
 msgid "Video PID"
 msgstr "视频PID"
 
@@ -15938,9 +16016,6 @@ msgstr "视频模式：2160p"
 
 msgid "Video mode: 2160p also not available"
 msgstr "视频模式：2160p同样不可用"
-
-msgid "Video output"
-msgstr "视频输出"
 
 msgid "Video output mode"
 msgstr "视频输出模式模式"
@@ -16383,9 +16458,6 @@ msgstr "当启用时,图形的DVB字幕将水平居中."
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
 msgstr "当启用时,图形的DVB字幕将在原来的位置显示."
 
-msgid "When enabled, graphical DVB subtitles will be displayed in yellow, instead of the original color."
-msgstr "当启用时,图形的DVB字幕会显示为黄色,而不是原来的颜色."
-
 msgid "When enabled, it is possible to leave the movieplayer with exit."
 msgstr "当启用时,它是可能的离开电影播放器退出."
 
@@ -16454,6 +16526,9 @@ msgstr "当启用时,这个设置有更多的重量比'首选调谐器的录音'
 
 msgid "When enabled, timeshift starts automatically in background after specified time."
 msgstr "当启用时,时间在指定的时间后自动启动的背景."
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
+msgstr ""
 
 msgid "When enabled, use DHCP for the IP configuration."
 msgstr "当启用时,使用DHCP的IP配置."
@@ -16627,9 +16702,6 @@ msgstr "年"
 
 msgid "Yellow"
 msgstr "黄色"
-
-msgid "Yellow DVB subtitles"
-msgstr "黄色的DVB字幕"
 
 msgid "Yellow long"
 msgstr "黄色 长按"
@@ -17509,9 +17581,6 @@ msgstr "不执行任何操作"
 msgid "documentary"
 msgstr "纪录片"
 
-msgid "dolby"
-msgstr "杜比"
-
 msgid "don't descramble, record ecm"
 msgstr "不解扰,录制ECM"
 
@@ -17784,9 +17853,6 @@ msgstr ""
 "已发送到SVN团队.\n"
 "请报价"
 
-msgid "hdr10"
-msgstr "HDR10"
-
 msgid "height"
 msgstr "高度"
 
@@ -17799,14 +17865,8 @@ msgstr "隐藏"
 msgid "hide entry"
 msgstr "隐藏输入"
 
-msgid "high"
-msgstr ""
-
 msgid "highest Resolution"
 msgstr "最高分辨率"
-
-msgid "hlg"
-msgstr "HLG"
 
 msgid "hops:"
 msgstr "链路:"
@@ -18318,9 +18378,6 @@ msgstr "扫描状态"
 
 msgid "science fiction/fantasy/horror"
 msgstr "科幻小说/幻想/恐怖"
-
-msgid "sdr"
-msgstr "SDR"
 
 msgid "second cable of motorized LNB"
 msgstr "第二电缆自动的LNB"

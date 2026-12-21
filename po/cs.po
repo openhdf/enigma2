@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 18:52+0200\n"
+"POT-Creation-Date: 2026-12-21 19:37+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: Koivo <koivo@hdfreaks.cc>\n"
 "Language-Team: \n"
@@ -1074,6 +1074,12 @@ msgstr "4"
 msgid "4 GB"
 msgstr ""
 
+#, python-format
+msgid ""
+"4097 iptv player:\t\t%s\n"
+"\n"
+msgstr ""
+
 msgid "420"
 msgstr ""
 
@@ -1224,6 +1230,9 @@ msgstr ""
 msgid "A background update check is in progress, please wait a few minutes and try again."
 msgstr "Kontrola aktualizace na pozadí probíhá, prosím vyčkejte několik minut a zkuste to znovu."
 
+msgid "A color filter can be used for better readability of DVB subtitles."
+msgstr ""
+
 #, python-format
 msgid ""
 "A configuration file (%s) has been modified since it was installed.\n"
@@ -1239,6 +1248,12 @@ msgid ""
 msgstr ""
 "Konfigurační soubor (%s) byl od instalace změněn.\n"
 "Chcete zachovat Vaši verzi?"
+
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
 
 msgid "A file from media is in use!"
 msgstr ""
@@ -1292,6 +1307,9 @@ msgid ""
 msgstr ""
 "Ukončené nahrávání chce vypnout Vaše %s %s\n"
 "Určitě, teď?"
+
+msgid "A full reboot is needed for this change. Reboot now?"
+msgstr ""
 
 msgid "A graphical EPG for all services of an specific bouquet"
 msgstr "Grafické EPG pro všechny stanice ve specifickém bukletu"
@@ -1690,9 +1708,6 @@ msgid "After pressing OK, please wait!"
 msgstr ""
 "\n"
 "Po stisknutí OK čekejte, prosím!"
-
-msgid "Aggressive"
-msgstr ""
 
 msgid "Aland Islands"
 msgstr ""
@@ -2615,6 +2630,10 @@ msgstr "Jas (Po vypnutí)"
 msgid "British Indian Ocean Territory"
 msgstr ""
 
+#, fuzzy
+msgid "Broadcom default"
+msgstr "Výchozí"
+
 msgid "Brunei Darussalam"
 msgstr ""
 
@@ -2784,6 +2803,9 @@ msgstr "CPU:\t%s"
 
 msgid "CVBS"
 msgstr "CVBS"
+
+msgid "CW delay compensation"
+msgstr ""
 
 msgid "CaID: "
 msgstr "CaID"
@@ -3300,9 +3322,6 @@ msgstr "Vyberte, zda vícekanálový zvuk má být převeden do stereo zvuku."
 
 msgid "Choose whether or not to show an icon when a motorized dish is moving."
 msgstr "Vyberte, zda chcete/nechcete zobrazit ikonu, když se pohybuje motor."
-
-msgid "Choose whether to use the streamrelay_whitelist file. The whitelist file should be disabled if you are using softcsa."
-msgstr ""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
 msgstr "Vyberte, které úrovně menu/nastavení se zobrazí. 'Expert' zobrazuje všechny položky."
@@ -3874,6 +3893,9 @@ msgstr "Připojení klienti"
 msgid "Connected to"
 msgstr "Připojeno k"
 
+msgid "Connected transcoding, limit - no PiP!"
+msgstr ""
+
 msgid "Connected: "
 msgstr "Připojeno: "
 
@@ -4166,6 +4188,9 @@ msgstr "Editor střihu"
 msgid "Cutlist editor..."
 msgstr "Editor střihu videa"
 
+msgid "Cyan"
+msgstr ""
+
 #, fuzzy
 msgid "Cycle Picture In Picture"
 msgstr "Umístit Obraz v Obraze (PIP)"
@@ -4243,6 +4268,10 @@ msgstr "Subtitle - dlouhý stisk"
 msgid "DVB subtitle black transparency"
 msgstr "Průhlednost pozadí DVD titulků"
 
+#, fuzzy
+msgid "DVB subtitles color filter"
+msgstr "Barva externích titulků"
+
 msgid "DVB-C"
 msgstr "DVB-C"
 
@@ -4303,10 +4332,7 @@ msgstr ""
 msgid "Decibel"
 msgstr ""
 
-msgid "Decoder Release Strategy *"
-msgstr ""
-
-msgid "Decoder Start Timeout *"
+msgid "Decoder start delay"
 msgstr ""
 
 msgid "Deep Standby"
@@ -4381,6 +4407,9 @@ msgstr ""
 
 msgid "Delay:"
 msgstr "Zpoždění:"
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
+msgstr ""
 
 msgid "Delete"
 msgstr "Smazat"
@@ -4676,16 +4705,19 @@ msgstr "Teplota disku:"
 msgid "Disk temperature: unknown"
 msgstr "Teplota disku:"
 
-msgid "Display 16:9 content as"
+#, fuzzy
+msgid "Display 16:9 Content as"
 msgstr "Zobrazit obraz 16:9 jako"
 
 msgid "Display 3D confirmation"
 msgstr "Potvrdit zobrazení 3D"
 
-msgid "Display 4:3 content as"
+#, fuzzy
+msgid "Display 4:3 Content as"
 msgstr "Zobrazit obraz 4:3 jako"
 
-msgid "Display >16:9 content as"
+#, fuzzy
+msgid "Display >16:9 Content as"
 msgstr "Zobrazit obraz > než 16:9 jako"
 
 msgid "Display Settings"
@@ -4916,8 +4948,15 @@ msgid "Do you want to upgrade the package:\n"
 msgstr "Chcete aktualizovat balíček:\n"
 
 #, fuzzy
+msgid "Dolby Digital"
+msgstr "Dolby Digital / DTS downmix (převod do sterea)"
+
+#, fuzzy
 msgid "Dolby Digital downmix is now"
 msgstr "Dolby Digital / DTS downmix (převod do sterea)"
+
+msgid "Dolby Vision"
+msgstr ""
 
 msgid "Dominica"
 msgstr ""
@@ -5217,6 +5256,10 @@ msgstr "Povolit Auto-nahrávání"
 #, fuzzy
 msgid "Enable BT Audio"
 msgstr "Povolit picony"
+
+#, fuzzy
+msgid "Enable DmxCSA"
+msgstr "Povolit"
 
 msgid "Enable EIT EPG"
 msgstr "Povolit EIT EPG"
@@ -5545,10 +5588,6 @@ msgstr "Chyba při provádění pluginu"
 
 msgid "Error formatting disk. The disk may be damaged"
 msgstr ""
-
-#, fuzzy, python-format
-msgid "Error getting link via %s/n%s"
-msgstr "Chyba při stahování protokolu změn."
 
 msgid "Error reading webpage!"
 msgstr "Chyba načtení webu!"
@@ -6137,7 +6176,9 @@ msgid "Flashed:\t\t%s"
 msgstr "Flešnutí"
 
 #, fuzzy, python-format
-msgid "Flashed:\t\t%s\n"
+msgid ""
+"Flashed:\t\t%s\n"
+"\n"
 msgstr "Flešnutí"
 
 msgid "Flashing"
@@ -6430,6 +6471,9 @@ msgstr ""
 msgid "Gibraltar"
 msgstr ""
 
+msgid "GigaBlue optimized"
+msgstr ""
+
 msgid "Go down the list"
 msgstr "V seznamu dolů"
 
@@ -6665,12 +6709,24 @@ msgstr "Červené - dlouhý stisk"
 msgid "HDMI-IN Recording settings"
 msgstr "Nastavení nahrávání"
 
+msgid "HDR OSD adjustment"
+msgstr ""
+
+msgid "HDR10"
+msgstr ""
+
 #, fuzzy
 msgid "HDR10 Support"
 msgstr "Podpora DLNA"
 
+msgid "HDR10+"
+msgstr ""
+
 msgid "HI-cleanup for external subtitles"
 msgstr "HI-odstranit pro externí titulky"
+
+msgid "HLG"
+msgstr ""
 
 #, fuzzy
 msgid "HLG Support"
@@ -6762,6 +6818,9 @@ msgstr "Skrýt chyby při přepínání"
 
 msgid "Hierarchy info"
 msgstr "Hierarchické info"
+
+msgid "High"
+msgstr ""
 
 msgid "High bitrate support"
 msgstr "Podpora vysokého bitového toku dat"
@@ -6897,9 +6956,6 @@ msgstr ""
 
 msgid "How many minutes do you want to record?"
 msgstr "Kolik minut chcete nahrát?"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' resets the HW-descrambler slots and also bypasses the in-process CSA-ALT cache. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "Http(s) stream start delay"
 msgstr ""
@@ -7197,10 +7253,6 @@ msgid "Image:\t\t%s"
 msgstr "Instalováno:\t%s"
 
 #, fuzzy
-msgid "Image: "
-msgstr "Instalováno:\t%s"
-
-#, fuzzy
 msgid "ImageWizard"
 msgstr "Video průvodce"
 
@@ -7292,7 +7344,7 @@ msgstr "Zahrnout ECM do http streamů"
 msgid "Include EIT in http streams"
 msgstr "Zahrnout EIT do http streamů"
 
-msgid "Incorrect type service for PiP!"
+msgid "Incorrect service type for PiP!"
 msgstr ""
 
 msgid "Increase time scale"
@@ -8183,6 +8235,9 @@ msgstr ""
 msgid "Madagascar"
 msgstr ""
 
+msgid "Magenta"
+msgstr ""
+
 msgid "Main Menu"
 msgstr "Hlavní menu"
 
@@ -8331,9 +8386,6 @@ msgstr "Maximální počet dní EPG"
 
 msgid "Maximum space used (MB):"
 msgstr "Maximální použitá velikost (MB):"
-
-msgid "Maximum time to wait for the incoming data and descrambling keys (CW) before starting decoder. Usually both arrive much faster and this is only for special cases. *Restart E2 for changes to take effect."
-msgstr ""
 
 #, fuzzy
 msgid "May"
@@ -8927,6 +8979,9 @@ msgstr "Nenalezena žádná (podporovaná) DVDROM!"
 msgid "No - simple"
 msgstr "Jednoduchý"
 
+msgid "No -check dmxcsa installation and Oscam status"
+msgstr ""
+
 msgid ""
 "No /hdd found !!\n"
 "Please make sure you have a HDD mounted.\n"
@@ -9181,6 +9236,10 @@ msgstr "Nenakonfigurováno"
 
 msgid "Not Flashing"
 msgstr "Nenahrávat"
+
+#, fuzzy
+msgid "Not Installed"
+msgstr "Instalovat"
 
 msgid "Not Shown"
 msgstr "Nezobrazeno"
@@ -9475,6 +9534,10 @@ msgstr "OE změny"
 msgid "OpenHDF Full-Image Backupscript\n"
 msgstr ""
 
+#, fuzzy, python-format
+msgid "OpenSSL version:\t%s\n"
+msgstr "Nová verze:"
+
 msgid "OpenVPN setup"
 msgstr "Nastavení OpenVPN"
 
@@ -9647,6 +9710,9 @@ msgstr ""
 #, fuzzy
 msgid "PLS Mode"
 msgstr "Režim 3D"
+
+msgid "PLS Mode & PLS Code"
+msgstr ""
 
 msgid "PMT PID"
 msgstr "PMT Pid"
@@ -9938,12 +10004,6 @@ msgstr "Přehrát předchozí"
 
 msgid "Play recorded movies..."
 msgstr "Přehrát nahrané pořady..."
-
-msgid "Play service with streamrelay"
-msgstr ""
-
-msgid "Play service without streamrelay"
-msgstr ""
 
 #, fuzzy
 msgid "Playlist"
@@ -11454,6 +11514,10 @@ msgstr "Rusky"
 msgid "Russian Federation"
 msgstr "Ventilátor"
 
+#, fuzzy, python-format
+msgid "Rust version:\t\t%s\n"
+msgstr "Verze:\t%s"
+
 msgid "Rwanda"
 msgstr ""
 
@@ -11481,6 +11545,10 @@ msgstr ""
 
 #, fuzzy
 msgid "SD"
+msgstr "SID"
+
+#, fuzzy
+msgid "SDR"
 msgstr "SID"
 
 msgid "SDcard switch ERROR! - H9 root files not transferred to SD card"
@@ -11935,9 +12003,6 @@ msgstr "Vyberte složky"
 msgid "Select how quickly the dish should move between satellites."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible). *Restart E2 for changes to take effect."
-msgstr ""
-
 msgid "Select how the satellite dish is set up. i.e. fixed dish, single LNB, DiSEqC switch, positioner, etc."
 msgstr ""
 
@@ -12021,6 +12086,9 @@ msgid "Select the User Band frequency to be assigned to this tuner. This is the 
 msgstr ""
 
 msgid "Select the User Band frequency to be assigned to this tuner. This is the frequency the SCR switch uses to pass the requested transponder to the tuner."
+msgstr ""
+
+msgid "Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time."
 msgstr ""
 
 msgid "Select the desired function and click on OK to assign it. Use CH+/- to toggle between the lists. Select an assigned function and click on OK to de-assign it."
@@ -12675,6 +12743,10 @@ msgid "Show CI messages"
 msgstr "Skrýt CI zprávy"
 
 #, fuzzy
+msgid "Show CW notifications"
+msgstr "Zobrazit Infobar s picony"
+
+#, fuzzy
 msgid "Show Channel List"
 msgstr "Seznam kanálů"
 
@@ -13300,6 +13372,9 @@ msgstr "Zobrazit zdrojové balíčky"
 msgid "Show/Hide focus bar"
 msgstr ""
 
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr ""
+
 msgid "Shows live tv or informations on LCD."
 msgstr ""
 
@@ -13536,9 +13611,9 @@ msgstr "Aktualizace software"
 msgid "Software Update Settings"
 msgstr "Nastavení aktualizace software"
 
-#, python-format
-msgid "Software descrambling version:\t%s %s\n"
-msgstr ""
+#, fuzzy, python-format
+msgid "Software descrambling:\t%s\n"
+msgstr "Nastavení aktualizace software"
 
 msgid "Software management"
 msgstr "Správa software"
@@ -14140,10 +14215,6 @@ msgstr "Sym. rychlost"
 msgid "Symbol rate & FEC"
 msgstr "Sym. rychlost"
 
-#, fuzzy
-msgid "Sync Mode *"
-msgstr "Režim 3D"
-
 msgid "Sync NTP every (minutes)"
 msgstr "Synchronizovat NTP po (min)"
 
@@ -14155,9 +14226,6 @@ msgstr "Čas synchronizovat s"
 
 msgid "Synchronize systemtime using transponder or internet."
 msgstr "Synchronizovat systémový čas pomocí transpondéru nebo internetu."
-
-msgid "Synchronous"
-msgstr ""
 
 msgid "Syrian Arab Republic"
 msgstr ""
@@ -14549,6 +14617,9 @@ msgstr ""
 "Rozhodli jste se pro uložení aktuálně prováděného timeshiftu, ale událost ještě neskončila \n"
 "Co chcete udělat?"
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 #, fuzzy
 msgid "The current update may be unstable"
 msgstr "Současná aktualizace je možná nestabilní"
@@ -14814,6 +14885,9 @@ msgid "This is a workaround for some devices there wakeup again after switching 
 msgstr ""
 
 msgid "This is the order in which DiSEqC commands are sent to the aerial system. The order must correspond exactly with the order the physical devices are arranged along the signal cable (starting from the receiver end)."
+msgstr ""
+
+msgid "This option adjusts SDR graphics and OSD colors while the HDMI output is in HDR mode."
 msgstr ""
 
 msgid "This option allows to reduce the block-noise in the picture. Obviously this is at the cost of the picture's sharpness."
@@ -15707,6 +15781,10 @@ msgstr "UHF/Slow - dlouhý stisk"
 msgid "UHF/Slow long"
 msgstr "UHF/Slow - dlouhý stisk"
 
+#, fuzzy, python-format
+msgid "UPX version:\t\t%s\n"
+msgstr "Verze:\t%s"
+
 msgid "URL"
 msgstr ""
 
@@ -16104,9 +16182,6 @@ msgstr "Použít sílu měření"
 msgid "Use slim screen"
 msgstr "Použít tnkou obrazovku"
 
-msgid "Use streamrelay_whitelist file"
-msgstr ""
-
 msgid "Use the Left/Right buttons on your remote to adjust the size of the user interface. Left button decreases the size, Right increases the size."
 msgstr "Pomocí levého/pravého tlačítka na dálkovém ovládání nastavte velikost uživatelského rozhraní OSD. (šipky -L/+P na DO)"
 
@@ -16317,6 +16392,10 @@ msgid "Video Enhancement Settings"
 msgstr "Nastavení obrazu"
 
 #, fuzzy
+msgid "Video Output"
+msgstr "Video výstup"
+
+#, fuzzy
 msgid "Video PID"
 msgstr "Obraz"
 
@@ -16380,9 +16459,6 @@ msgstr "Video režim: %s"
 #, fuzzy
 msgid "Video mode: 2160p also not available"
 msgstr "Některé pluginy nejsou dostupné:\n"
-
-msgid "Video output"
-msgstr "Video výstup"
 
 #, fuzzy
 msgid "Video output mode"
@@ -16845,9 +16921,6 @@ msgstr "Jestliže je povoleno, grafické DVB titulky budou horizontálně centro
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
 msgstr "Jestliže je povoleno, grafické DVB titulky budou zobrazovány na jejich původní pozici."
 
-msgid "When enabled, graphical DVB subtitles will be displayed in yellow, instead of the original color."
-msgstr "Jestliže je povoleno, grafické DVB titulky budou zobrazovány žlutě namísto jejich původní barvy."
-
 msgid "When enabled, it is possible to leave the movieplayer with exit."
 msgstr "Jestliže je povoleno, je možné opouštět movieplayer pomocí Exit."
 
@@ -16919,6 +16992,9 @@ msgstr "Upřednostnit tuner pro nahrávání"
 
 msgid "When enabled, timeshift starts automatically in background after specified time."
 msgstr "Jestliže je povoleno, timeshift se na pozadí automaticky spustí po nastavené době."
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
+msgstr ""
 
 msgid "When enabled, use DHCP for the IP configuration."
 msgstr "Při povolení používá DHCP pro nastavení IP konfigurace."
@@ -17092,9 +17168,6 @@ msgstr "Rok"
 
 msgid "Yellow"
 msgstr "Žluté"
-
-msgid "Yellow DVB subtitles"
-msgstr "Žluté DVB titulky"
 
 msgid "Yellow long"
 msgstr "Žluté - dlouhý stisk"
@@ -17984,9 +18057,6 @@ msgstr "Nedělat nic"
 msgid "documentary"
 msgstr "dokumentární"
 
-msgid "dolby"
-msgstr ""
-
 msgid "don't descramble, record ecm"
 msgstr "Nedekódovat a nahrávat ECM"
 
@@ -18260,9 +18330,6 @@ msgstr ""
 "byla odeslána beta týmu VIX. \n"
 "Prosím, citovat"
 
-msgid "hdr10"
-msgstr ""
-
 msgid "height"
 msgstr "Výška"
 
@@ -18277,15 +18344,9 @@ msgstr ""
 msgid "hide entry"
 msgstr "Záznam časovače"
 
-msgid "high"
-msgstr ""
-
 #, fuzzy
 msgid "highest Resolution"
 msgstr "Rozlišení"
-
-msgid "hlg"
-msgstr ""
 
 msgid "hops:"
 msgstr "Hopy:"
@@ -18803,9 +18864,6 @@ msgstr "Stav prohledávání"
 
 msgid "science fiction/fantasy/horror"
 msgstr "scifi/fantastický/horor"
-
-msgid "sdr"
-msgstr ""
 
 msgid "second cable of motorized LNB"
 msgstr "druhý kabel z motorizovaného LNB"

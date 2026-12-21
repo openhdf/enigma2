@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 18:52+0200\n"
+"POT-Creation-Date: 2026-12-21 19:37+0100\n"
 "PO-Revision-Date: 2019-08-27 05:23+0200\n"
 "Last-Translator: Andy Blackburn <andyblac@icloud.com>\n"
 "Language-Team: www.CostaBlancaTranslations.com <maria@CostaBlancaTranslations.com>\n"
@@ -1115,6 +1115,12 @@ msgstr "24"
 msgid "4 GB"
 msgstr ""
 
+#, python-format
+msgid ""
+"4097 iptv player:\t\t%s\n"
+"\n"
+msgstr ""
+
 msgid "420"
 msgstr ""
 
@@ -1280,6 +1286,9 @@ msgstr ""
 msgid "A background update check is in progress, please wait a few minutes and try again."
 msgstr "Comprobación de actualización de fondo en curso. Espera unos minutos y vuelve a intentarlo."
 
+msgid "A color filter can be used for better readability of DVB subtitles."
+msgstr ""
+
 #, python-format
 msgid ""
 "A configuration file (%s) has been modified since it was installed.\n"
@@ -1296,6 +1305,12 @@ msgid ""
 msgstr ""
 "El fichero de configuración (%s) se ha modificado desde la instalación.\n"
 "¿Quieres conservar tu versión?"
+
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
 
 msgid "A file from media is in use!"
 msgstr ""
@@ -1356,6 +1371,9 @@ msgid ""
 msgstr ""
 "Una grabación terminada quiere desconectar\n"
 " la %s %s. ¿Apagarla ahora?"
+
+msgid "A full reboot is needed for this change. Reboot now?"
+msgstr ""
 
 msgid "A graphical EPG for all services of an specific bouquet"
 msgstr ""
@@ -1809,9 +1827,6 @@ msgid "After pressing OK, please wait!"
 msgstr ""
 "\n"
 "Después de pulsar 'OK', espera."
-
-msgid "Aggressive"
-msgstr ""
 
 msgid "Aland Islands"
 msgstr ""
@@ -2814,6 +2829,11 @@ msgstr "Brillo (modo de espera)"
 msgid "British Indian Ocean Territory"
 msgstr ""
 
+#
+#, fuzzy
+msgid "Broadcom default"
+msgstr "Por defecto"
+
 msgid "Brunei Darussalam"
 msgstr ""
 
@@ -2994,6 +3014,9 @@ msgstr ""
 #
 msgid "CVBS"
 msgstr "CVBS"
+
+msgid "CW delay compensation"
+msgstr ""
 
 msgid "CaID: "
 msgstr "CaID:"
@@ -3543,9 +3566,6 @@ msgstr "Elige si las pistas de audio multicanal deben mezclarse a estéreo."
 #, fuzzy
 msgid "Choose whether or not to show an icon when a motorized dish is moving."
 msgstr "Elegir si se muestra o no un icono cuando se mueve una antena motorizada."
-
-msgid "Choose whether to use the streamrelay_whitelist file. The whitelist file should be disabled if you are using softcsa."
-msgstr ""
 
 #, fuzzy
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
@@ -4176,6 +4196,9 @@ msgstr "Clientes conectados"
 msgid "Connected to"
 msgstr "Conectado a"
 
+msgid "Connected transcoding, limit - no PiP!"
+msgstr ""
+
 msgid "Connected: "
 msgstr "Conectado:"
 
@@ -4500,6 +4523,9 @@ msgstr "Editor de Cutlist"
 msgid "Cutlist editor..."
 msgstr "Editor de listas de corte..."
 
+msgid "Cyan"
+msgstr ""
+
 #
 #, fuzzy
 msgid "Cycle Picture In Picture"
@@ -4582,6 +4608,10 @@ msgstr "Selección de subtítulo"
 msgid "DVB subtitle black transparency"
 msgstr "Transparencia negra de subtítulos DVB"
 
+#, fuzzy
+msgid "DVB subtitles color filter"
+msgstr "Color de subtítulos del teletexto."
+
 msgid "DVB-C"
 msgstr "DVB-C"
 
@@ -4654,10 +4684,7 @@ msgstr ""
 msgid "Decibel"
 msgstr ""
 
-msgid "Decoder Release Strategy *"
-msgstr ""
-
-msgid "Decoder Start Timeout *"
+msgid "Decoder start delay"
 msgstr ""
 
 #
@@ -4742,6 +4769,9 @@ msgstr ""
 
 msgid "Delay:"
 msgstr "Retraso:"
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
+msgstr ""
 
 #
 msgid "Delete"
@@ -5074,7 +5104,8 @@ msgid "Disk temperature: unknown"
 msgstr "Temperatura del sistema: %s"
 
 #
-msgid "Display 16:9 content as"
+#, fuzzy
+msgid "Display 16:9 Content as"
 msgstr "Visualizar los contenidos 16:9 como"
 
 #, fuzzy
@@ -5082,11 +5113,13 @@ msgid "Display 3D confirmation"
 msgstr "Borrar confirmación"
 
 #
-msgid "Display 4:3 content as"
+#, fuzzy
+msgid "Display 4:3 Content as"
 msgstr "Visualizar los contenidos 4:3 como"
 
 #
-msgid "Display >16:9 content as"
+#, fuzzy
+msgid "Display >16:9 Content as"
 msgstr "Visualizar los contenido >16:9 como"
 
 #
@@ -5357,8 +5390,15 @@ msgid "Do you want to upgrade the package:\n"
 msgstr "¿Quieres actualizar el paquete:?\n"
 
 #, fuzzy
+msgid "Dolby Digital"
+msgstr "Mezcla digital"
+
+#, fuzzy
 msgid "Dolby Digital downmix is now"
 msgstr "Mezcla digital"
+
+msgid "Dolby Vision"
+msgstr ""
 
 msgid "Dominica"
 msgstr ""
@@ -5693,6 +5733,11 @@ msgstr "Habilitar modo movimiento"
 #, fuzzy
 msgid "Enable BT Audio"
 msgstr "Activado"
+
+#
+#, fuzzy
+msgid "Enable DmxCSA"
+msgstr "Activar"
 
 msgid "Enable EIT EPG"
 msgstr "Habilitar EIT EPG"
@@ -6040,10 +6085,6 @@ msgid "Error executing plugin"
 msgstr "Error ejecutando el complemento"
 
 msgid "Error formatting disk. The disk may be damaged"
-msgstr ""
-
-#, python-format
-msgid "Error getting link via %s/n%s"
 msgstr ""
 
 msgid "Error reading webpage!"
@@ -6690,7 +6731,9 @@ msgstr "Flash"
 
 #
 #, fuzzy, python-format
-msgid "Flashed:\t\t%s\n"
+msgid ""
+"Flashed:\t\t%s\n"
+"\n"
 msgstr "Flash"
 
 msgid "Flashing"
@@ -7012,6 +7055,9 @@ msgstr ""
 msgid "Gibraltar"
 msgstr ""
 
+msgid "GigaBlue optimized"
+msgstr ""
+
 msgid "Go down the list"
 msgstr "Bajar en la lista"
 
@@ -7272,13 +7318,25 @@ msgstr ""
 msgid "HDMI-IN Recording settings"
 msgstr "Ajustes de grabación"
 
+msgid "HDR OSD adjustment"
+msgstr ""
+
+msgid "HDR10"
+msgstr ""
+
 #, fuzzy
 msgid "HDR10 Support"
 msgstr "Soporte DLNA"
 
+msgid "HDR10+"
+msgstr ""
+
 #, fuzzy
 msgid "HI-cleanup for external subtitles"
 msgstr "Retraso para subtítulos externos"
+
+msgid "HLG"
+msgstr ""
 
 #, fuzzy
 msgid "HLG Support"
@@ -7384,6 +7442,9 @@ msgstr "Ocultar errores de zapping"
 
 msgid "Hierarchy info"
 msgstr "Información jerárquica"
+
+msgid "High"
+msgstr ""
 
 #
 msgid "High bitrate support"
@@ -7524,9 +7585,6 @@ msgstr ""
 #
 msgid "How many minutes do you want to record?"
 msgstr "¿Cuántos minutos quieres grabar?"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' resets the HW-descrambler slots and also bypasses the in-process CSA-ALT cache. *Restart E2 for changes to take effect."
-msgstr ""
 
 msgid "Http(s) stream start delay"
 msgstr ""
@@ -7835,10 +7893,6 @@ msgid "Image:\t\t%s"
 msgstr "¡%s borrado!"
 
 #, fuzzy
-msgid "Image: "
-msgstr "¡%s borrado!"
-
-#, fuzzy
 msgid "ImageWizard"
 msgstr "Asistente de vídeo"
 
@@ -7932,7 +7986,7 @@ msgstr "Incluir ECM en flujos http"
 msgid "Include EIT in http streams"
 msgstr "Incluir EIT en flujos http"
 
-msgid "Incorrect type service for PiP!"
+msgid "Incorrect service type for PiP!"
 msgstr ""
 
 msgid "Increase time scale"
@@ -8930,6 +8984,9 @@ msgstr ""
 msgid "Madagascar"
 msgstr ""
 
+msgid "Magenta"
+msgstr ""
+
 #
 #, fuzzy
 msgid "Main Menu"
@@ -9100,9 +9157,6 @@ msgstr "Número máximo de días:"
 #, fuzzy
 msgid "Maximum space used (MB):"
 msgstr "Espacio máximo utilizado (MB):"
-
-msgid "Maximum time to wait for the incoming data and descrambling keys (CW) before starting decoder. Usually both arrive much faster and this is only for special cases. *Restart E2 for changes to take effect."
-msgstr ""
 
 #
 #, fuzzy
@@ -9780,6 +9834,9 @@ msgstr "DVDROM no soportado."
 msgid "No - simple"
 msgstr "Simple"
 
+msgid "No -check dmxcsa installation and Oscam status"
+msgstr ""
+
 msgid ""
 "No /hdd found !!\n"
 "Please make sure you have a HDD mounted.\n"
@@ -10063,6 +10120,11 @@ msgstr "No montado"
 
 msgid "Not Flashing"
 msgstr "No Flashing"
+
+#
+#, fuzzy
+msgid "Not Installed"
+msgstr "Instalar"
 
 #, fuzzy
 msgid "Not Shown"
@@ -10364,6 +10426,11 @@ msgstr "Cambios OE"
 msgid "OpenHDF Full-Image Backupscript\n"
 msgstr ""
 
+#
+#, fuzzy, python-format
+msgid "OpenSSL version:\t%s\n"
+msgstr "Nueva versión:"
+
 msgid "OpenVPN setup"
 msgstr "Abrir la configuración VPN"
 
@@ -10558,6 +10625,9 @@ msgstr ""
 #, fuzzy
 msgid "PLS Mode"
 msgstr "Modo 3D"
+
+msgid "PLS Mode & PLS Code"
+msgstr ""
 
 msgid "PMT PID"
 msgstr "PMT PID"
@@ -10885,12 +10955,6 @@ msgstr "Reproducir anterior"
 #
 msgid "Play recorded movies..."
 msgstr "Reproducir películas grabadas..."
-
-msgid "Play service with streamrelay"
-msgstr ""
-
-msgid "Play service without streamrelay"
-msgstr ""
 
 #
 #, fuzzy
@@ -12661,6 +12725,10 @@ msgstr "Ruso"
 msgid "Russian Federation"
 msgstr ""
 
+#, fuzzy, python-format
+msgid "Rust version:\t\t%s\n"
+msgstr "Versión: %s"
+
 msgid "Rwanda"
 msgstr ""
 
@@ -12689,6 +12757,10 @@ msgstr ""
 
 #, fuzzy
 msgid "SD"
+msgstr "SID"
+
+#, fuzzy
+msgid "SDR"
 msgstr "SID"
 
 msgid "SDcard switch ERROR! - H9 root files not transferred to SD card"
@@ -13201,9 +13273,6 @@ msgstr "Seleccionar carpetas"
 msgid "Select how quickly the dish should move between satellites."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible). *Restart E2 for changes to take effect."
-msgstr ""
-
 msgid "Select how the satellite dish is set up. i.e. fixed dish, single LNB, DiSEqC switch, positioner, etc."
 msgstr ""
 
@@ -13300,6 +13369,9 @@ msgid "Select the User Band frequency to be assigned to this tuner. This is the 
 msgstr ""
 
 msgid "Select the User Band frequency to be assigned to this tuner. This is the frequency the SCR switch uses to pass the requested transponder to the tuner."
+msgstr ""
+
+msgid "Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time."
 msgstr ""
 
 msgid "Select the desired function and click on OK to assign it. Use CH+/- to toggle between the lists. Select an assigned function and click on OK to de-assign it."
@@ -13997,6 +14069,11 @@ msgstr "¿Ver CCcam en extensiones?"
 #, fuzzy
 msgid "Show CI messages"
 msgstr "Ocultar mensajes CI"
+
+#
+#, fuzzy
+msgid "Show CW notifications"
+msgstr "Ver línea de información."
 
 #, fuzzy
 msgid "Show Channel List"
@@ -14710,6 +14787,9 @@ msgstr "Ver paquetes de fuente"
 msgid "Show/Hide focus bar"
 msgstr ""
 
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr ""
+
 msgid "Shows live tv or informations on LCD."
 msgstr ""
 
@@ -14994,9 +15074,10 @@ msgstr "Actualización de software"
 msgid "Software Update Settings"
 msgstr "Actualizar software"
 
-#, python-format
-msgid "Software descrambling version:\t%s %s\n"
-msgstr ""
+#
+#, fuzzy, python-format
+msgid "Software descrambling:\t%s\n"
+msgstr "Actualizar software"
 
 #
 msgid "Software management"
@@ -15683,10 +15764,6 @@ msgstr "Índice de símbolo"
 msgid "Symbol rate & FEC"
 msgstr "Índice de símbolo"
 
-#, fuzzy
-msgid "Sync Mode *"
-msgstr "Modo 3D"
-
 msgid "Sync NTP every (minutes)"
 msgstr "Sincronizar NTP cada (minutos)."
 
@@ -15699,9 +15776,6 @@ msgstr "Sincronizar tiempo con..."
 #, fuzzy
 msgid "Synchronize systemtime using transponder or internet."
 msgstr "Sincronizar hora de sistema mediante transpondedor o internet."
-
-msgid "Synchronous"
-msgstr ""
 
 msgid "Syrian Arab Republic"
 msgstr ""
@@ -16113,6 +16187,9 @@ msgid ""
 "What do you want to do ?"
 msgstr ""
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current update may be unstable"
 msgstr "La última actualización podría ser inestable."
 
@@ -16400,6 +16477,9 @@ msgid "This is a workaround for some devices there wakeup again after switching 
 msgstr ""
 
 msgid "This is the order in which DiSEqC commands are sent to the aerial system. The order must correspond exactly with the order the physical devices are arranged along the signal cable (starting from the receiver end)."
+msgstr ""
+
+msgid "This option adjusts SDR graphics and OSD colors while the HDMI output is in HDR mode."
 msgstr ""
 
 #, fuzzy
@@ -17405,6 +17485,10 @@ msgstr "Lento"
 msgid "UHF/Slow long"
 msgstr ""
 
+#, fuzzy, python-format
+msgid "UPX version:\t\t%s\n"
+msgstr "Versión: %s"
+
 msgid "URL"
 msgstr ""
 
@@ -17825,9 +17909,6 @@ msgstr "Usar la medida de potencia."
 msgid "Use slim screen"
 msgstr "Usar la pantalla estrecha."
 
-msgid "Use streamrelay_whitelist file"
-msgstr ""
-
 msgid "Use the Left/Right buttons on your remote to adjust the size of the user interface. Left button decreases the size, Right increases the size."
 msgstr "Usar las teclas izquierda/derecha del mando para ajustar el tamaño de la interfaz de usuario. La tecla izquierda reduce el tamaño y la derecha lo aumenta."
 
@@ -18055,6 +18136,10 @@ msgstr "S-Vídeo"
 msgid "Video Enhancement Settings"
 msgstr "Ajustes de mejora de vídeo"
 
+#, fuzzy
+msgid "Video Output"
+msgstr "Salida de vídeo"
+
 msgid "Video PID"
 msgstr "Vídeo PID"
 
@@ -18125,9 +18210,6 @@ msgstr "Ver modo"
 #, fuzzy
 msgid "Video mode: 2160p also not available"
 msgstr "Algunos complementos no están disponibles:\n"
-
-msgid "Video output"
-msgstr "Salida de vídeo"
 
 #, fuzzy
 msgid "Video output mode"
@@ -18633,9 +18715,6 @@ msgstr "Cuando está activado, los subtítulos gráficos DVB se centran horizont
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
 msgstr "Cuando está activado, los subtítulos gráficos DVB aparecen en su posición original."
 
-msgid "When enabled, graphical DVB subtitles will be displayed in yellow, instead of the original color."
-msgstr "Cuando está activado, los subtítulos gráficos DVB aparecerán en amarillo y no en su color original."
-
 msgid "When enabled, it is possible to leave the movieplayer with exit."
 msgstr ""
 
@@ -18706,6 +18785,9 @@ msgid "When enabled, this setting has more weight than 'Preferred tuner for reco
 msgstr ""
 
 msgid "When enabled, timeshift starts automatically in background after specified time."
+msgstr ""
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
 msgstr ""
 
 msgid "When enabled, use DHCP for the IP configuration."
@@ -18892,9 +18974,6 @@ msgstr "Año"
 #, fuzzy
 msgid "Yellow"
 msgstr "Amarillo"
-
-msgid "Yellow DVB subtitles"
-msgstr "Subtítulos DVB en amarillo"
 
 msgid "Yellow long"
 msgstr ""
@@ -19873,9 +19952,6 @@ msgstr "No hacer nada"
 msgid "documentary"
 msgstr "Documental"
 
-msgid "dolby"
-msgstr ""
-
 msgid "don't descramble, record ecm"
 msgstr "No descodificar. Grabar ECM."
 
@@ -20181,9 +20257,6 @@ msgstr ""
 "Se ha enviado al equipo de ViX Beta.\n"
 "Cítalo, por favor."
 
-msgid "hdr10"
-msgstr ""
-
 msgid "height"
 msgstr "Altura"
 
@@ -20198,16 +20271,10 @@ msgstr ""
 msgid "hide entry"
 msgstr "Entrada de temporizador"
 
-msgid "high"
-msgstr ""
-
 #
 #, fuzzy
 msgid "highest Resolution"
 msgstr "Resolución"
-
-msgid "hlg"
-msgstr ""
 
 msgid "hops:"
 msgstr "Saltos:"
@@ -20812,9 +20879,6 @@ msgstr "Estado de la búsqueda"
 
 msgid "science fiction/fantasy/horror"
 msgstr "Ciencia ficción, fantasía y terror"
-
-msgid "sdr"
-msgstr ""
 
 #
 msgid "second cable of motorized LNB"
