@@ -1,6 +1,7 @@
 #include <lib/base/eerror.h>
                 /* avoid warnigs :) */
 #include <lib/base/nconfig.h>
+#include <unistd.h>
 #undef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200112L
 extern "C" PyObject* PyInit__enigma(void);
@@ -120,20 +121,21 @@ void ePyObject::decref(const char *file, int line)
 
 ePython::ePython()
 {
-       FILE *f;
-       f = fopen("/etc/enigma2/verbose", "r");
-       if (f)
-       {
-               Py_VerboseFlag = 1;
-       }
-//	Py_OptimizeFlag = 1;
-
 	PyImport_AppendInittab("_enigma", PyInit__enigma);
 	PyImport_AppendInittab("eBaseImpl", PyInit_eBaseImpl);
 	PyImport_AppendInittab("eConsoleImpl", PyInit_eConsoleImpl);
 
-	Py_Initialize();
+	PyConfig config;
+	PyConfig_InitPythonConfig(&config);
 
+	// Enable verbose mode if /etc/enigma2/verbose exists
+	config.verbose = (access("/etc/enigma2/verbose", F_OK) == 0);
+
+	PyStatus status = Py_InitializeFromConfig(&config);
+	PyConfig_Clear(&config);
+
+	if (PyStatus_Exception(status))
+		Py_ExitStatusException(status);
 }
 
 ePython::~ePython()
