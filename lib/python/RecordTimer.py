@@ -33,6 +33,7 @@ from Screens.MessageBox import MessageBox
 import Screens.Standby
 from ServiceReference import ServiceReference
 from timer import Timer, TimerEntry
+from Tools.Directories import isPluginInstalled
 from Tools import ASCIItranslit, Directories, Notifications, Trashcan
 from Tools.ServiceReference import (service_types_radio_ref,
                                     service_types_tv_ref)
