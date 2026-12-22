@@ -22,6 +22,7 @@ from Screens.ChoiceBox import ChoiceBox
 from Screens.Console import Console
 from Screens.MessageBox import MessageBox
 from Screens.ParentalControlSetup import ProtectedScreen
+from Screens.Processing import Processing
 from Screens.Screen import Screen
 from Screens.VirtualKeyBoard import VirtualKeyBoard
 from Tools.Directories import (SCOPE_GUISKIN, SCOPE_PLUGINS, isPluginInstalled,
@@ -278,11 +279,14 @@ class PluginDownloadBrowser(Screen):
 		self["list"].onSelectionChanged.append(self.selectionChanged)
 
 		if self.type == self.DOWNLOAD:
-			self["text"] = Label(_("Downloading plugin information. Please wait..."))
+			self.text =(_("Downloading plugin information. Please wait..."))
 		if self.type == self.REMOVE:
-			self["text"] = Label(_("Getting plugin information. Please wait..."))
+			self.text = (_("Getting plugin information. Please wait..."))
 		elif self.type == self.TOOGLE:
-			self["text"] = Label(_("Getting plugin information. Please wait..."))
+			self.text = (_("Getting plugin information. Please wait..."))
+		text=(_("Downloading plugin information. Please wait..."))
+		Processing.instance.setDescription(self.text)
+		Processing.instance.showProgress(endless=True)
 
 		self.run = 0
 		self.remainingdata = ""
@@ -568,11 +572,11 @@ class PluginDownloadBrowser(Screen):
 		else:
 			if len(self.pluginlist) > 0:
 				self.updateList()
-				self["text"].setText(_("Please make a selection"))
+				self["text"] = Label(_("Please make a selection"))
 				self["list"].instance.show()
 			else:
 				if self.type == self.DOWNLOAD:
-					self["text"].setText(_("Sorry feeds are down for maintenance"))
+					self["text"] = Label(_("Sorry feeds are down for maintenance"))
 
 	def dataAvail(self, str):
 		str = ensure_str(str)
@@ -716,6 +720,7 @@ class PluginDownloadBrowser(Screen):
 				_list.append(PluginCategoryComponent(x, expandableIcon, self.listWidth))
 		self.list = _list
 		self["list"].l.setList(_list)
+		Processing.instance.hideProgress()
 
 
 class PluginFilter(ConfigListScreen, Screen):
